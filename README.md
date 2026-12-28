@@ -23,6 +23,8 @@ Play today. Plan tomorrow. A dice strategy game in plain HTML, CSS, SVG and Java
 
 **Changing rules, points or the objective pool changes past and present daily puzzles.** A pinned test fails when that happens; release such changes at a day boundary. Raise `VERSION` in `www/sw.js` with every release so offline copies update, and add an entry to `history.js`.
 
+**GitHub Pages** serves the root of `main`; `index.html` there forwards to `www/`. Every push to `main` goes live: https://brijeshgor-cpu.github.io/die-tomorrow/
+
 **iOS packaging.** `www/` is self-contained with relative paths, so it can be used as Capacitor's `webDir` unchanged. Data is in `localStorage`; iOS may clear that for web views, so move `store.js` to native storage before an App Store release.
 
 Fonts: Fredoka and Red Hat Text (SIL Open Font License, `www/fonts/OFL.txt`).
