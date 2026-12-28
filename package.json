@@ -1,0 +1,13 @@
+{
+  "name": "die-tomorrow",
+  "version": "2.4.0",
+  "private": true,
+  "type": "module",
+  "description": "Play today. Plan tomorrow. A dice strategy game.",
+  "scripts": {
+    "start": "npx --yes serve www",
+    "test": "node --test test/*.test.js",
+    "simulate": "node sim/simulate.js",
+    "changelog": "node -e \"import('./www/js/history.js').then(m => require('fs').writeFileSync('CHANGELOG.md', m.changelog()))\""
+  }
+}

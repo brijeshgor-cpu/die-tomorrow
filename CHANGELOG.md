@@ -1,0 +1,53 @@
+# Version history
+
+## 2.4 – New icon
+
+28 December 2026
+
+- A new app icon: a golden die rising like the sun.
+- This version history, in Settings.
+
+## 2.3 – Fairer tutorial
+
+28 December 2026
+
+- The tutorial accepts any dice that complete Mountain, not only a 6 and a 4.
+- Every die that fits is highlighted.
+
+## 2.2 – 28 new cards
+
+28 December 2026
+
+- The deck grew from 48 cards to 76.
+- Two cards that want the same total never share a board.
+- Long card names fit on the narrowest phones.
+
+## 2.1 – Tap for rules
+
+28 December 2026
+
+- Tap any card to see its rule, an example that scores and one that misses.
+- If a die doesn’t fit, the game says which numbers would.
+- Cards you can’t finish in time say so.
+
+## 2.0 – Spend or save
+
+28 December 2026
+
+- Play as many dice as you like and save up to two. You used to play exactly three and save two.
+- You get three new dice every round, so saving none leaves you with just three.
+- Ten cards have new point values.
+- Records started fresh. Dice you had unlocked stayed unlocked.
+
+## 1.1 – Sunny new look
+
+28 December 2026
+
+- Bright skies, rolling hills, colour-coded cards and golden saved dice.
+
+## 1.0 – First version
+
+28 December 2026
+
+- Classic, Daily Challenge, Endless and Practice.
+- 48 cards, streak multipliers, statistics, dice to unlock and a tutorial.

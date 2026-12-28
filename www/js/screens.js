@@ -1,0 +1,248 @@
+// Everything that is not the game board: home, results, statistics, settings, help.
+import { face } from './dice.js';
+import { prefs, load, save, savedGame } from './store.js';
+import { emptyMode, emptyStats, dailyStreak, dayKey, fromKey, shiftDay, DICE_SETS, unlocked, upgrade } from './stats.js';
+import { BY_ID } from './objectives.js';
+import { DETAILS } from './details.js';
+import { HISTORY, VERSION, longDate } from './history.js';
+import { MULTIPLIERS } from './engine.js';
+import { burst, setSky, $, $$, app, el, sheet, setPref, animate, still, ICON, wordmark, niceDate, times, plural } from './ui.js';
+import { sound } from './sound.js';
+
+const old = load('stats', null);
+if (old?.v === 1) save('stats-first-rules', old);      // kept, in case it is ever wanted
+export const stats = Object.assign(emptyStats(), upgrade(old));
+export const saveStats = () => save('stats', stats);
+if (old?.v === 1) saveStats();
+const modeStats = (m) => stats.modes[m] ?? emptyMode();
+
+// ── Home ───────────────────────────────────────────────────────────────────
+
+export function home(go) {
+  const today = dayKey(), day = stats.days[today], streak = dailyStreak(stats);
+  const open = (m) => { const g = savedGame(m); return g && !g.over && (m !== 'daily' || g.date === today) ? g : null; };
+  const best = modeStats('classic').best, inClassic = open('classic'), inDaily = open('daily');
+  const small = (m, name) => `<button class="link" data-go="${m}">${name}${open(m) ? `<small>Round ${open(m).round}</small>` : ''}</button>`;
+  setSky('home');
+  const cloud = (c) => `<svg class="cloud ${c}" viewBox="0 0 120 50" aria-hidden="true"><path d="M22 48a18 18 0 010-36 24 24 0 0144-4 17 17 0 0127 11 15 15 0 015 29z"/></svg>`;
+  app.innerHTML = `
+    <section class="home">
+      <div class="sky">
+        <i class="bigsun" aria-hidden="true"></i>${cloud('c1')}${cloud('c2')}
+        <svg class="hills" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true"><path class="far" d="M0 70C60 10 130 20 190 62S330 96 400 30V120H0z"/><path class="near" d="M0 100C70 60 150 118 230 84S350 58 400 84V120H0z"/></svg>
+        ${wordmark('h1')}
+        <p class="tag">Play today. Plan tomorrow.</p>
+        <div class="hero" aria-hidden="true">
+          ${[4, 1, 6].map((v, i) => `<span class="h${i}" data-set="${['coral', 'cream', 'sky'][i]}">${face(v)}</span>`).join('')}
+          ${[5, 3].map((v, i) => `<span class="rise r${i}" data-set="gold">${face(v)}</span>`).join('')}
+        </div>
+      </div>
+      <div class="ground"><svg class="grass" viewBox="0 0 400 24" preserveAspectRatio="none" aria-hidden="true"><path d="M0 14C80 -4 150 2 220 12S350 22 400 6V25H0z"/></svg>
+        <button class="btn go ready" data-go="classic"><span>${inClassic ? 'Continue Classic' : 'Play Classic'}</span><small>${inClassic ? `Round ${inClassic.round} of 10` : best ? `Best ${best}` : '10 rounds'}</small></button>
+        <button class="btn plain" data-go="daily"><span>${inDaily ? 'Continue Daily' : 'Daily Challenge'}<em>${day ? `Today’s score ${day.score}` : niceDate(new Date(), { weekday: 'long', day: 'numeric', month: 'long' })}</em></span><small>${streak ? `${streak}-day streak` : 'No streak yet'}</small></button>
+        <div class="modes">${small('endless', 'Endless Mode')}${small('practice', 'Practice')}</div>
+        <nav>
+          <button data-go="stats">${ICON.stats}Statistics</button>
+          <button data-go="help">${ICON.help}How to Play</button>
+          <button data-go="settings">${ICON.settings}Settings</button>
+        </nav>
+      </div>
+    </section>`;
+  $('.home').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
+  // The dice on the home screen are there to be poked.
+  $$('.hero span').forEach((n) => n.addEventListener('pointerdown', () => {
+    n.innerHTML = face(1 + Math.floor(Math.random() * 6));
+    sound.place();
+    animate(n, [{ transform: 'none' }, { transform: 'translateY(-46%) rotate(170deg) scale(1.08)', offset: 0.45 }, { transform: 'translateY(0) rotate(360deg) scale(1.08, .9)', offset: 0.85 }, { transform: 'rotate(360deg)' }], { duration: 620, easing: 'cubic-bezier(.3,.6,.4,1)' });
+  }));
+  $$('.rise').forEach((n, i) => animate(n, [{ transform: 'translateY(60%)' }, { transform: 'none' }], { duration: 900, delay: 150 + i * 120, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+}
+
+// ── Results ────────────────────────────────────────────────────────────────
+
+function summary(g) {
+  const hits = g.history.filter((h) => h.done).length;
+  const top = g.history.reduce((b, h, i) => (h.points > g.history[b].points ? i : b), 0);
+  const first = hits === g.history.length ? 'You scored in every round' : hits ? `You scored in ${hits} of ${g.history.length} rounds` : 'No objectives this time';
+  if (!hits) return `${first}. Start with the two-dice cards and build a streak from there.`;
+  const second = g.bestStreak >= 2 ? `, with a best streak of ${g.bestStreak}` : '';
+  return `${first}${second}. Round ${top + 1} was your strongest, worth ${g.history[top].points}.`;
+}
+
+export function shareText(g) {
+  const row = g.history.map((h) => (h.done > 1 ? '🟢' : h.done ? '🟩' : '⬜')).join('');
+  const name = g.mode === 'daily' ? `Daily ${niceDate(fromKey(g.date), { day: 'numeric', month: 'short', year: 'numeric' })}` : { classic: 'Classic', endless: 'Endless', practice: 'Practice' }[g.mode];
+  const top = Math.max(1, ...g.history.map((h) => h.mult));
+  return `Die Tomorrow, ${name}\n${g.score} points, ${plural(g.completed, 'objective')}, best multiplier ${times(top)}\n${g.mode === 'endless' ? plural(g.history.length, 'round') : row}`;
+}
+
+export function results(g, rec, fresh, go) {
+  const top = Math.max(1, ...g.history.map((h) => h.mult)), max = Math.max(1, ...g.history.map((h) => h.points));
+  const gap = g.score - rec.previousBest;
+  const compare = g.mode === 'practice' ? 'Practice game, not recorded'
+    : rec.replay ? `Replay. Your first score was ${stats.days[g.date].score}`
+    : rec.isBest ? (rec.previousBest ? `New personal best, up ${gap}` : 'Your first personal best')
+    : gap === 0 ? 'Level with your personal best' : `${-gap} short of your best, ${rec.previousBest}`;
+  const many = g.history.length > 14;
+  setSky(rec.isBest ? 0 : 4);
+  app.innerHTML = `
+    <section class="results ${rec.isBest ? 'isbest' : ''}">
+      <div class="sunbox"><i class="sun" aria-hidden="true"></i>
+        <p class="r-mode">${g.mode === 'daily' ? `Daily Challenge, ${niceDate(fromKey(g.date))}` : { classic: 'Classic', endless: `Endless, ${g.history.length} rounds`, practice: 'Practice' }[g.mode]}</p>
+        <output class="score final">${g.score}</output>
+        <p class="compare">${compare}</p>
+      </div>
+      <p class="summary">${summary(g)}</p>
+      <figure class="rounds ${many ? 'many' : ''}" aria-label="Points by round: ${g.history.map((h, i) => `round ${i + 1}, ${h.points}`).join('; ')}">
+        ${g.history.map((h, i) => `<div class="${h.done ? '' : 'zero'}"><b>${h.points || ''}</b><i data-heat="${MULTIPLIERS.indexOf(h.mult)}" style="height:${h.points ? Math.max(5, (h.points / max) * 100) : 0}%"></i><span>${many && (i + 1) % 5 ? '' : i + 1}</span></div>`).join('')}
+      </figure>
+      <dl class="facts"><div><dd>${g.completed}</dd><dt>Completed</dt></div><div><dd>${g.expired}</dd><dt>Expired</dt></div><div><dd>${times(top)}</dd><dt>Top multiplier</dt></div></dl>
+      ${fresh.length ? `<p class="unlock">${fresh.map((d) => `<span data-set="${d.id}">${face(5)}</span>`).join('')}<span>${fresh.map((d) => d.name).join(' and ')} dice unlocked. Choose them in Settings.</span></p>` : ''}
+      <div class="actions">
+        <button class="btn go ready" data-go="again">Play Again</button>
+        <div class="pair"><button class="btn plain" data-go="share">Share Results</button><button class="btn plain" data-go="home">Return Home</button></div>
+      </div>
+    </section>`;
+  $('.results').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) b.dataset.go === 'share' ? share(g, b) : go(b.dataset.go); });
+  if (rec.isBest) { sound.best(); [250, 650, 1050].forEach((ms) => setTimeout(() => { const box = $('.results'); if (box) burst(box, $('.final', box), 26); }, ms)); }
+  $$('.rounds i').forEach((n, i) => animate(n, [{ transform: 'scaleY(0)' }, { transform: 'none' }], { duration: 420, delay: Math.min(i, 20) * 35, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+}
+
+async function share(g, btn) {
+  const text = shareText(g), touch = matchMedia('(pointer: coarse)').matches;
+  if (touch && navigator.share) {
+    try { return await navigator.share({ text }); } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.textContent = 'Copied';
+    setTimeout(() => { btn.textContent = 'Share Results'; }, 1600);
+  } catch {
+    sheet({ title: 'Share results', body: `<p>Select and copy this text.</p><textarea readonly rows="4" aria-label="Results">${text}</textarea>`, wire: (d) => { const t = $('textarea', d); t.onfocus = () => t.select(); } });
+  }
+}
+
+// ── Statistics ─────────────────────────────────────────────────────────────
+
+function lineChart(log) {
+  const pts = log.slice(-30);
+  if (pts.length < 2) return '<p class="empty">Your score line appears after two games.</p>';
+  const W = 320, H = 110, hi = Math.max(...pts), lo = Math.min(...pts), span = hi - lo || 1;
+  const x = (i) => 6 + (i / (pts.length - 1)) * (W - 48), y = (v) => 12 + (1 - (v - lo) / span) * (H - 24);
+  const avg = pts.reduce((a, b) => a + b, 0) / pts.length, end = pts.length - 1;
+  return `<svg class="line" viewBox="0 0 ${W} ${H}" role="img" aria-label="Last ${pts.length} scores, from ${pts[0]} to ${pts[end]}, average ${Math.round(avg)}">
+    <line class="avg" x1="6" x2="${W - 42}" y1="${y(avg)}" y2="${y(avg)}"/>
+    <polyline points="${pts.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}"/>
+    <circle cx="${x(end)}" cy="${y(pts[end])}" r="4"/><text x="${x(end) + 10}" y="${y(pts[end]) + 4}">${pts[end]}</text></svg>
+    <p class="note">Last ${pts.length} games. The dashed line is your average.</p>`;
+}
+
+export function statistics(back, mode = 'classic') {
+  setSky(2);
+  const m = modeStats(mode), tried = m.done + m.expired, used = Math.max(1, ...m.placed), all = m.placed.reduce((a, b) => a + b, 0);
+  const today = dayKey(), cells = Array.from({ length: 28 }, (_, i) => shiftDay(today, i - 27));
+  app.innerHTML = `
+    <section class="page">
+      <header class="bar"><button class="icon" data-back aria-label="Back">${ICON.back}</button><h1>Statistics</h1><span class="icon"></span></header>
+      <div class="seg" role="group" aria-label="Mode">${[['classic', 'Classic'], ['daily', 'Daily'], ['endless', 'Endless']].map(([k, n]) => `<button data-mode="${k}" aria-pressed="${k === mode}">${n}</button>`).join('')}</div>
+      <div class="bigbest"><dd>${m.best || '–'}</dd><dt>Personal best</dt></div>
+      <dl class="facts four">
+        <div><dd>${m.games}</dd><dt>Games played</dt></div>
+        <div><dd>${m.games ? Math.round(m.total / m.games) : '–'}</dd><dt>Average score</dt></div>
+        <div><dd>${m.bestStreak || '–'}</dd><dt>Best scoring streak</dt></div>
+        <div><dd>${mode === 'endless' ? m.bestRounds || '–' : dailyStreak(stats)}</dd><dt>${mode === 'endless' ? 'Most rounds' : 'Daily streak'}</dt></div>
+      </dl>
+      <h2>Objectives</h2>
+      <div class="rate"><div class="rail"><i style="width:${tried ? (m.done / tried) * 100 : 0}%"></i></div><p class="note">${tried ? `${m.done} completed, ${Math.round((m.done / tried) * 100)}% of those that left the board` : 'Finish a game to see your completion rate.'}</p></div>
+      ${mode === 'daily' ? `<h2>Last four weeks</h2><div class="days">${cells.map((k) => { const d = stats.days[k]; return `<div class="${d ? 'on' : ''}" ${k === today ? 'aria-current="date"' : ''} aria-label="${niceDate(fromKey(k))}: ${d ? `${d.score} points` : 'not played'}"><span>${fromKey(k).getDate()}</span><b>${d ? d.score : ''}</b></div>`; }).join('')}</div>` : ''}
+      <h2>Scores over time</h2>${lineChart(m.log)}
+      <h2>Dice you place</h2>
+      <div class="usage">${m.placed.map((n, i) => `<div aria-label="${i + 1}: ${n} placed"><b>${all ? Math.round((n / all) * 100) + '%' : ''}</b><i style="height:${(n / used) * 64}px"></i>${face(i + 1)}</div>`).join('')}</div>
+    </section>`;
+  $('.page').addEventListener('click', (e) => {
+    if (e.target.closest('[data-back]')) back();
+    const s = e.target.closest('[data-mode]');
+    if (s) { statistics(back, s.dataset.mode); $(`[data-mode="${s.dataset.mode}"]`).focus(); }
+  });
+}
+
+// ── Settings ───────────────────────────────────────────────────────────────
+
+export function settings() {
+  const have = unlocked(stats);
+  const seg = (key, opts, label) => `<div class="set"><span>${label}</span><div class="seg" role="group" aria-label="${label}">${opts.map(([v, n]) => `<button data-key="${key}" data-val="${v}" aria-pressed="${String(prefs[key]) === String(v)}">${n}</button>`).join('')}</div></div>`;
+  const body = `
+    ${seg('theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], 'Appearance')}
+    ${seg('sound', [[true, 'On'], [false, 'Off']], 'Sound')}
+    ${seg('motion', [['auto', 'Auto'], ['on', 'Full'], ['off', 'Reduced']], 'Motion')}
+    ${seg('autosave', [[true, 'On'], [false, 'Off']], 'Save leftover dice for me')}
+    <h3>Dice</h3>
+    <div class="sets">${DICE_SETS.map((d) => { const ok = have.includes(d.id), [a, b] = d.goal(stats); return `<button data-key="dice" data-val="${d.id}" data-set="${d.id}" aria-pressed="${prefs.dice === d.id}" ${ok ? '' : 'disabled'}>${face(5)}<b>${d.name}</b><small>${ok ? '' : `${d.how} (${Math.min(a, b)} of ${b})`}</small></button>`; }).join('')}</div>
+    <button class="about" data-history><img src="icons/icon.svg" alt="" width="44" height="44"><span><b>What’s new</b><small>Version ${VERSION}</small></span></button>
+    <button class="link danger" data-reset>Reset statistics</button>`;
+  return sheet({ title: 'Settings', body, wire: (d) => d.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-key]');
+    if (b) {
+      const v = { true: true, false: false }[b.dataset.val] ?? b.dataset.val;
+      setPref(b.dataset.key, v);
+      $$(`[data-key="${b.dataset.key}"]`, d).forEach((x) => x.setAttribute('aria-pressed', x === b));
+      if (b.dataset.key === 'sound') sound.place();
+    }
+    if (e.target.closest('[data-history]')) await history();
+    if (e.target.closest('[data-reset]')) {
+      const yes = await sheet({ title: 'Reset statistics?', body: '<p>This clears every score, the daily history and any unlocked dice on this device. It can’t be undone.</p>', actions: [{ label: 'Reset statistics', value: 'yes', kind: 'warn' }, { label: 'Keep them', value: '', kind: 'plain' }] });
+      if (yes) {
+        Object.assign(stats, emptyStats());
+        saveStats();
+        setPref('dice', 'ivory');
+        d.close('reset');
+      }
+    }
+  }) });
+}
+
+// ── Version history ────────────────────────────────────────────────────────
+
+export function history() {
+  let day = '';
+  const release = (r) => {
+    const heading = r.date === day ? '' : `<h3>${longDate(day = r.date)}</h3>`;
+    return `${heading}<section><h4><span>${r.v}</span>${r.name}</h4><ul>${r.notes.map((n) => `<li>${n}</li>`).join('')}</ul></section>`;
+  };
+  return sheet({ title: 'What’s new', cls: 'history', body: HISTORY.map(release).join('') });
+}
+
+// ── Card rules ─────────────────────────────────────────────────────────────
+
+const KINDS = { sun: 'Totals', sky: 'Climbs and falls', plum: 'Patterns', coral: 'Odd, even, high and low', leaf: 'How numbers relate', rose: 'Sets of numbers' };
+
+/** Explains one card. info: { hue, status, fits } describes it on the current board. */
+export function cardInfo(id, { hue, status, fits }) {
+  const o = BY_ID[id], [how, yes, no, why] = DETAILS[id];
+  const row = (d) => `<span class="ex">${d.map(face).join('')}</span>`;
+  return sheet({
+    title: o.name, cls: 'info',
+    body: `<p class="kind"><span data-hue="${hue}">${KINDS[hue]}</span>${o.pts} points</p>
+      <p class="how">${how}</p>
+      <dl class="egs"><div><dt>Scores</dt><dd>${row(yes)}</dd></div><div><dt>Misses</dt><dd>${row(no)}<small>This ${why}.</small></dd></div></dl>
+      <p class="now">${status} ${fits}</p>`,
+    actions: [{ label: 'Got it', value: '', kind: 'go ready' }],
+  });
+}
+
+// ── How to play ────────────────────────────────────────────────────────────
+
+export function help() {
+  const row = (vs) => `<span class="mini" aria-hidden="true">${vs.map((v) => (typeof v === 'number' ? face(v) : `<i>${v}</i>`)).join('')}</span>`;
+  return sheet({
+    title: 'How to play', cls: 'help',
+    body: `<ol>
+      <li>${row([4, 3, 1])}<p><b>Play as many dice as you like.</b> Place them on cards, or discard them in Waste.</p></li>
+      <li class="tm">${row([6, 5])}<p><b>Save up to two for tomorrow.</b> You always get three new dice, so save none and you start with just three.</p></li>
+      <li>${row([2, 5, 2])}<p><b>Fill every slot to score.</b> A card can take several rounds, but it leaves when its rounds run out. Tap any card to see its rules.</p></li>
+      <li>${row(MULTIPLIERS.map(times))}<p><b>Score in back-to-back rounds.</b> The multiplier climbs, and a round without a completed card resets it.</p></li>
+    </ol>
+    <p class="keys">Keyboard: 1–5 picks a die, arrows choose a slot, Enter places it. T saves, W discards, U undoes, F finishes.</p>`,
+    actions: [{ label: 'Play the tutorial', value: 'tutorial', kind: 'go ready' }],
+  });
+}

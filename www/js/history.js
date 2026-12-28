@@ -1,0 +1,32 @@
+// Version history, newest first. Shown in Settings; CHANGELOG.md is written from it by `npm run changelog`.
+export const HISTORY = [
+  { v: '2.4', date: '2026-12-28', name: 'New icon', notes: [
+    'A new app icon: a golden die rising like the sun.',
+    'This version history, in Settings.'] },
+  { v: '2.3', date: '2026-12-28', name: 'Fairer tutorial', notes: [
+    'The tutorial accepts any dice that complete Mountain, not only a 6 and a 4.',
+    'Every die that fits is highlighted.'] },
+  { v: '2.2', date: '2026-12-28', name: '28 new cards', notes: [
+    'The deck grew from 48 cards to 76.',
+    'Two cards that want the same total never share a board.',
+    'Long card names fit on the narrowest phones.'] },
+  { v: '2.1', date: '2026-12-28', name: 'Tap for rules', notes: [
+    'Tap any card to see its rule, an example that scores and one that misses.',
+    'If a die doesn’t fit, the game says which numbers would.',
+    'Cards you can’t finish in time say so.'] },
+  { v: '2.0', date: '2026-12-28', name: 'Spend or save', notes: [
+    'Play as many dice as you like and save up to two. You used to play exactly three and save two.',
+    'You get three new dice every round, so saving none leaves you with just three.',
+    'Ten cards have new point values.',
+    'Records started fresh. Dice you had unlocked stayed unlocked.'] },
+  { v: '1.1', date: '2026-12-28', name: 'Sunny new look', notes: [
+    'Bright skies, rolling hills, colour-coded cards and golden saved dice.'] },
+  { v: '1.0', date: '2026-12-28', name: 'First version', notes: [
+    'Classic, Daily Challenge, Endless and Practice.',
+    '48 cards, streak multipliers, statistics, dice to unlock and a tutorial.'] },
+];
+
+export const VERSION = HISTORY[0].v;
+export const longDate = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+export const changelog = () => `# Version history\n\n${HISTORY.map((r) => `## ${r.v} – ${r.name}\n\n${longDate(r.date)}\n\n${r.notes.map((n) => `- ${n}`).join('\n')}\n`).join('\n')}`;
