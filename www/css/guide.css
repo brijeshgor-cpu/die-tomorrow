@@ -1,0 +1,53 @@
+/* The guide runs from morning to night, like a game does. */
+@font-face { font-family: Display; src: url(../fonts/display.woff2) format('woff2'); font-weight: 300 900; font-display: swap; }
+@font-face { font-family: Text; src: url(../fonts/text.woff2) format('woff2'); font-weight: 300 700; font-display: swap; }
+:root { --ink: #22332B; --ink-2: #46544D; --green: #254F40; --sun: #FFC93C; --display: Display, 'Arial Rounded MT Bold', sans-serif; }
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { margin: 0; color: var(--ink); background: #1B2147; font: 18px/1.55 Text, 'Avenir Next', 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ol, ul, dl, dd, figure, table { margin: 0; padding: 0; }
+h1, h2, h3, dt { font-family: var(--display); font-weight: 700; line-height: 1.08; letter-spacing: -.015em; text-wrap: balance; }
+h1 { font-size: clamp(42px, 11vw, 76px); letter-spacing: -.03em; line-height: .98; } h2 { font-size: clamp(32px, 7vw, 48px); } h3 { font-size: 25px; font-weight: 600; }
+.wrap { width: min(1000px, 100% - 40px); margin-inline: auto; }
+.lead { font-size: 20px; max-width: 36em; }
+:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; border-radius: 8px; }
+
+header { background: #BFE6F5; padding-top: max(20px, env(safe-area-inset-top)); overflow: hidden; }
+.intro { display: grid; gap: 28px; padding-block: 34px 26px; } .intro > div { display: grid; gap: 20px; justify-items: start; }
+.icon { width: 104px; height: 104px; border-radius: 24px; order: -1; margin-top: -58px; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; } nav a { padding: 10px 15px; border-radius: 99px; background: #fff; color: var(--ink); font-weight: 600; font-size: 16px; line-height: 1.4; text-decoration: none; }
+.play { display: block; width: fit-content; margin: 0 20px 0 auto; padding: 10px 22px; border-radius: 99px; background: var(--sun); color: #2E2508; font: 600 18px/1.4 var(--display); text-decoration: none; box-shadow: 0 4px 0 #D98F1E; }
+.play.big { margin: 0 auto; padding: 16px 34px; font-size: 22px; } .end { margin-top: 56px; }
+.hills { display: block; width: 100%; height: clamp(40px, 9vw, 90px); margin-bottom: -1px; }
+
+section { padding-block: clamp(56px, 9vw, 96px); scroll-margin-top: -20px; } section > .wrap { display: grid; gap: 28px; }
+.s1 { background: #8CC873; } .s2 { background: #FFF0C4; } .s3 { background: #FFE4D2; } .s4 { background: #FFD0B5; } .s5 { background: #E3D8F6; } .s6 { background: #433A78; } .s7 { background: #1B2147; }
+.s6, .s7 { color: #F5F3FF; } .s6 :focus-visible, .s7 :focus-visible { outline-color: var(--sun); }
+.split { display: grid; gap: 24px; align-items: center; } .split + .split { margin-top: 28px; }
+.say { display: grid; gap: 14px; max-width: 32em; }
+figure { display: grid; gap: 10px; justify-items: center; } figure img { display: block; width: 100%; max-width: 390px; height: auto; border-radius: 26px; box-shadow: 0 12px 34px rgb(34 51 43 / .2); }
+figcaption { font-size: 16px; line-height: 1.4; max-width: 24em; text-align: center; }
+
+.pins > div { position: relative; width: 100%; max-width: 390px; }
+.pins i, .legend li::before { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--green); color: #fff; font: 600 16px/1 var(--display); }
+.pins i { position: absolute; translate: -50% -50%; box-shadow: 0 0 0 3px #fff; }
+.legend { list-style: none; counter-reset: k; display: grid; gap: 14px; } .legend li { counter-increment: k; position: relative; padding-left: 44px; } .legend li::before { content: counter(k); position: absolute; left: 0; top: -1px; }
+.legend b { display: block; font: 600 20px/1.3 var(--display); }
+
+table { border-collapse: collapse; } th { text-align: left; font: 600 16px/1.3 var(--display); } td, th { padding: 11px 16px 11px 0; border-bottom: 1.5px solid rgb(34 51 43 / .16); vertical-align: middle; }
+.nums { width: min(100%, 340px); } .nums td:last-child { font: 600 20px/1.3 var(--display); }
+.steps { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; align-items: end; } .steps li { display: grid; gap: 6px; font-size: 15px; line-height: 1.3; text-align: center; }
+.steps b { display: grid; place-items: center; border-radius: 16px; font: 700 clamp(20px, 5.4vw, 34px)/1 var(--display); height: 70px; background: #fff; } .steps li:nth-child(2) b { height: 92px; background: #FFC93C; } .steps li:nth-child(3) b { height: 118px; background: #FF9F5A; } .steps li:nth-child(4) b { height: 150px; background: #FF8163; }
+
+.scroll { overflow-x: auto; } .sym { width: 100%; } .sym td { font-size: 17px; line-height: 1.4; } .sym td:last-child { font-weight: 600; }
+.g { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; } .g u { display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 5px; border-radius: 9px; background: #fff; text-decoration: none; font-weight: 700; font-size: 14px; box-shadow: 0 0 0 1px rgb(34 51 43 / .14); } .g em { font-style: normal; font-weight: 700; font-size: 15px; } .g svg { width: 11px; display: block; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tips { list-style: none; display: grid; gap: 22px; max-width: 40em; } .tips b { display: block; font: 600 22px/1.3 var(--display); color: var(--sun); }
+.modes { gap: 4px; } .modes dt { font-size: 23px; color: var(--sun); } .modes dd { margin-bottom: 16px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; } .two img { border-radius: 18px; }
+
+@media (max-width: 559px) { .sym thead { display: none; } .sym tr { display: grid; padding: 14px 0; gap: 6px; border-bottom: 1.5px solid rgb(34 51 43 / .16); } .sym td { padding: 0; border: 0; } .sym td:last-child::before { content: 'Example: '; font-weight: 400; } }
+@media (min-width: 760px) {
+  .intro { grid-template-columns: 1fr auto; align-items: center; } .icon { width: 230px; height: 230px; border-radius: 52px; order: 0; margin: 0; }
+  .split { grid-template-columns: 1fr 1fr; gap: 56px; } .flip > figure { order: -1; } .split + .split { margin-top: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

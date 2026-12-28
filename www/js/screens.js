@@ -232,6 +232,10 @@ export function cardInfo(id, { hue, status, fits }) {
 
 // ── How to play ────────────────────────────────────────────────────────────
 
+// Inside another page (the Claude app) the guide opens on the web instead of replacing the game.
+const framed = window.top !== window.self;
+const guide = framed ? 'href="https://brijeshgor-cpu.github.io/die-tomorrow/www/guide.html" target="_blank" rel="noopener"' : 'href="guide.html"';
+
 export function help() {
   const row = (vs) => `<span class="mini" aria-hidden="true">${vs.map((v) => (typeof v === 'number' ? face(v) : `<i>${v}</i>`)).join('')}</span>`;
   return sheet({
@@ -242,6 +246,7 @@ export function help() {
       <li>${row([2, 5, 2])}<p><b>Fill every slot to score.</b> A card can take several rounds, but it leaves when its rounds run out. Tap any card to see its rules.</p></li>
       <li>${row(MULTIPLIERS.map(times))}<p><b>Score in back-to-back rounds.</b> The multiplier climbs, and a round without a completed card resets it.</p></li>
     </ol>
+    <a class="link more" ${guide}>See the full guide with screenshots</a>
     <p class="keys">Keyboard: 1–5 picks a die, arrows choose a slot, Enter places it. T saves, W discards, U undoes, F finishes.</p>`,
     actions: [{ label: 'Play the tutorial', value: 'tutorial', kind: 'go ready' }],
   });

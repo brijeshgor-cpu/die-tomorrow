@@ -1,5 +1,11 @@
 # Version history
 
+## 2.5 – Illustrated guide
+
+28 December 2026
+
+- A full how-to-play guide with screenshots, linked from How to Play.
+
 ## 2.4 – New icon
 
 28 December 2026

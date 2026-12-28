@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How to play Die Tomorrow</title>
+<meta name="description" content="Learn Die Tomorrow in a few minutes, with screenshots.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#BFE6F5">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="css/guide.css">
+</head>
+<body>
+<header>
+  <a class="play" href="./">Play</a>
+  <div class="wrap intro">
+    <div>
+      <h1>How to play Die Tomorrow</h1>
+      <p class="lead">Fill cards with dice to score. Spend your dice today, or save up to two for tomorrow. You have ten rounds.</p>
+      <nav aria-label="Contents"><a href="#screen">The screen</a><a href="#play">Play a round</a><a href="#save">Saving</a><a href="#streak">Multiplier</a><a href="#cards">Reading cards</a><a href="#tips">Tips</a><a href="#modes">Modes</a></nav>
+    </div>
+    <img class="icon" src="icons/icon.svg" width="200" height="200" alt="">
+  </div>
+  <svg class="hills" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true"><path fill="#A9D88F" d="M0 34C60 0 130 6 190 30S330 48 400 12V61H0z"/><path fill="#8CC873" d="M0 48C70 26 150 60 230 40S350 26 400 40V61H0z"/></svg>
+</header>
+<main>
+<section id="screen" class="s1"><div class="wrap">
+  <h2>What’s on the screen</h2>
+  <div class="split">
+    <figure class="pins"><div><img src="guide/screen.webp" width="390" height="745" alt="Round 2 of a game, with five cards, five dice, the Tomorrow tray, Waste and the Finish button. Eight numbered markers match the list."><i style="left:68.4%;top:14.1%">1</i><i style="left:89.5%;top:20.1%">2</i><i style="left:33.5%;top:42.8%">3</i><i style="left:90.8%;top:34.1%">4</i><i style="left:23.7%;top:71.3%">5</i><i style="left:37%;top:82.5%">6</i><i style="left:93.6%;top:81.7%">7</i><i style="left:92.1%;top:92.1%">8</i></div></figure>
+    <ol class="legend"><li><b>Score</b> Your total so far.</li><li><b>Multiplier</b> Applies if you complete a card this round.</li><li><b>Points</b> What the card pays when every slot is filled.</li><li><b>Rounds left</b> When it runs out, the card leaves and you lose the dice on it.</li><li><b>Your dice</b> Gold ones were saved last round. White ones are new.</li><li><b>Tomorrow</b> Room for two dice.</li><li><b>Waste</b> Discards a die for no points.</li><li><b>Finish</b> Ends the round. It tells you what’s left to do first.</li></ol>
+  </div>
+</div></section>
+
+<section id="play" class="s2"><div class="wrap">
+  <h2>Play a round</h2>
+  <p class="lead">Here are the first two rounds of an example game.</p>
+  <div class="split">
+    <div class="say"><h3>Tap a die, then a slot</h3><p>You start with five dice. With the 6 picked up, every slot that can take it gets a dark outline. You can also drag dice.</p><p>Changed your mind? Tap a placed die to take it back, or use Undo.</p></div>
+    <figure><img src="guide/pick.webp" width="390" height="441" alt="The 6 is selected. Slots on Double Up, High Road, Mirror, Valley and Long Climb are outlined." loading="lazy"></figure>
+  </div>
+  <div class="split flip">
+    <div class="say"><h3>Fill every slot to score</h3><p>The 3 and 6 complete Double Up, because 6 is twice 3. That’s 15 points.</p><p>The 2 starts Long Climb. A card can take several rounds, and dice on it stay there.</p><p>The 5 and 4 go to Tomorrow. High Road needs three dice from 4 to 6, so they’ll come in useful.</p></div>
+    <figure><img src="guide/save.webp" width="390" height="582" alt="Double Up holds a 3 and a 6. Long Climb holds a 2. The 5 and 4 are in Tomorrow. The button reads Finish round, plus 15." loading="lazy"></figure>
+  </div>
+  <div class="split">
+    <div class="say"><h3>Finish, and tomorrow comes</h3><p>In round two the saved 5 and 4 are back in gold, and one of the new dice is a 6. Together they complete High Road in its last round.</p><p>One 1 goes to the bottom of Valley. The other is still in hand, so the button offers to save it for you.</p></div>
+    <figure><img src="guide/score.webp" width="390" height="667" alt="High Road holds 5, 4 and 6. Valley holds a 1 in the middle. The button reads Finish, save 1, plus 31." loading="lazy"></figure>
+  </div>
+</div></section>
+
+<section id="save" class="s3"><div class="wrap">
+  <h2>What saving really costs</h2>
+  <div class="split">
+    <div class="say"><p>You get <b>three new dice</b> every round, whatever you do. Anything you saved comes on top.</p>
+    <table class="nums"><thead><tr><th>You save</th><th>Next round you have</th></tr></thead><tbody><tr><td>None</td><td>3 dice</td></tr><tr><td>One</td><td>4 dice</td></tr><tr><td>Two</td><td>5 dice</td></tr></tbody></table>
+    <p>In the last round there’s no tomorrow, so play everything.</p></div>
+    <figure><img src="guide/gap.webp" width="390" height="155" alt="Round three. One gold die showing 1, an empty dashed space, then new dice showing 6, 3 and 5." loading="lazy"><figcaption>Only one die was saved, so there’s a gap where a fifth could have been.</figcaption></figure>
+  </div>
+</div></section>
+
+<section id="streak" class="s4"><div class="wrap">
+  <h2>Keep the multiplier climbing</h2>
+  <p class="lead">Complete at least one card every round and your points grow. Miss a round and it drops back to ×1.</p>
+  <ol class="steps"><li><b>×1</b>1st round</li><li><b>×1.25</b>2nd in a row</li><li><b>×1.5</b>3rd in a row</li><li><b>×2</b>4th and after</li></ol>
+  <p>In the example, High Road is worth 25 but pays 31, because it came right after Double Up. Two cards finished in the same round both get the multiplier, but count as one step.</p>
+</div></section>
+
+<section id="cards" class="s5"><div class="wrap">
+  <h2>Reading the cards</h2>
+  <div class="split">
+    <div class="say"><h3>Tap any card for its rules</h3><p>With no die picked up, tap a card. You’ll see what it wants, a set that scores, a set that just misses, and which of your dice would fit now.</p></div>
+    <figure><img src="guide/rules.webp" width="390" height="536" alt="The rules for Mirror: the first and last dice are the same and the middle one is different. 5 2 5 scores, 5 5 5 misses." loading="lazy"></figure>
+  </div>
+  <div class="split flip">
+    <div class="say"><h3>Watch the countdown</h3><p>The bars under each card show how many rounds it has left. A red outline means this is the last one.</p><p>A faded card marked “Can’t finish” is out of reach with the dice you have. Don’t spend anything on it.</p></div>
+    <figure><img src="guide/late.webp" width="390" height="364" alt="Five cards. Mirror is faded and marked Can’t finish." loading="lazy"></figure>
+  </div>
+  <h3>What the symbols mean</h3>
+  <div class="scroll"><table class="sym"><thead><tr><th>On the card</th><th>Meaning</th><th>Example</th></tr></thead><tbody><tr><td><span class="g"><u>A</u><u>B</u><u>A</u></span></td><td>Same letter, same number. Different letters, different numbers.</td><td>5 2 5</td></tr><tr><td><span class="g"><u>4–6</u><u>odd</u></span></td><td>Only those dice fit in that slot.</td><td>a 4, 5 or 6, then a 1, 3 or 5</td></tr><tr><td><span class="g"><u>3·6</u></span></td><td>Either number.</td><td>a 3 or a 6</td></tr><tr><td><span class="g"><u>x</u><u>2x</u></span></td><td>One die is double the other, in either order.</td><td>3 6, or 6 3</td></tr><tr><td><span class="g"><u></u><em><svg viewBox="0 0 10 10"><path d="M2 8L8 2M3.6 2H8v4.4"/></svg></em><u></u><em><svg viewBox="0 0 10 10"><path d="M2 2l6 6M3.6 8H8V3.6"/></svg></em><u></u></span></td><td>Each step goes higher or lower. Equal dice don’t count.</td><td>2 6 3</td></tr><tr><td><span class="g"><u></u><em>≤</em><u></u></span></td><td>The same or higher. A ≥ means the same or lower.</td><td>3 3, or 3 4</td></tr><tr><td><span class="g"><u></u><em>±2</em><u></u></span></td><td>That far apart, in either order.</td><td>3 5, or 5 3</td></tr><tr><td><span class="g"><u></u><em>+n</em><u></u><em>+n</em><u></u></span></td><td>Climbs by the same amount each time. With −n it falls.</td><td>2 4 6</td></tr><tr><td><span class="g"><u>≠</u><u>≠</u></span></td><td>No repeats.</td><td>1 4</td></tr><tr><td><span class="g"><u></u><u></u><u></u><em>= 10</em></span></td><td>What all the dice must add up to.</td><td>1 3 6</td></tr></tbody></table></div>
+</div></section>
+
+<section id="tips" class="s6"><div class="wrap">
+  <h2>Tips for a higher score</h2>
+  <p class="lead">These come from thousands of simulated Classic games.</p>
+  <ul class="tips">
+    <li><b>Decide what to save each round.</b> Simulated players who chose each time averaged 481. Always saving two averaged 462, and never saving 357.</li>
+    <li><b>Save dice with a job.</b> A die that finishes a card you’ve already started is worth more than a high number.</li>
+    <li><b>Start a big card early.</b> Five-dice cards pay about twice as much per die as two-dice cards, but they need time.</li>
+    <li><b>Keep an easy card for a bad roll.</b> One small card is enough to keep your multiplier alive.</li>
+    <li><b>Let some cards go.</b> Even the best simulated player finishes fewer than half of them.</li>
+  </ul>
+</div></section>
+
+<section id="modes" class="s7"><div class="wrap">
+  <h2>Four ways to play</h2>
+  <div class="split">
+    <dl class="say modes"><dt>Classic</dt><dd>Ten rounds. Beat your best score.</dd><dt>Daily Challenge</dt><dd>The same dice and cards for everyone, new each day.</dd><dt>Endless</dt><dd>Start with eight rounds. Completed cards earn more, and each extra round takes a little more to earn.</dd><dt>Practice</dt><dd>Like Classic, with a Hint button. Nothing is recorded.</dd></dl>
+    <div class="two"><figure><img src="guide/home.webp" width="390" height="745" alt="The home screen, with buttons for Classic, Daily Challenge, Endless Mode and Practice." loading="lazy"></figure><figure><img src="guide/results.webp" width="390" height="745" alt="Results of a Classic game: 480 points, with a bar for each round." loading="lazy"><figcaption>The points from every round, at the end.</figcaption></figure></div>
+  </div>
+  <p class="end"><a class="play big" href="./">Play Die Tomorrow</a></p>
+</div></section>
+</main>
+</body>
+</html>

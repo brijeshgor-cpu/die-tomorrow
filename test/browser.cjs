@@ -145,13 +145,24 @@ const errors = [];
       await p.locator('.card', { hasText: 'Checkerboard' }).tap(); await p.waitForTimeout(200); await shot(p, 'rules2');
     }),
 
+    run('guide', async () => {
+      const p = await open(390, 745, { taught: true, motion: 'off' });
+      await p.tap('[data-go=help]'); await p.waitForTimeout(200); await shot(p, 'help-link');
+      await p.tap('.more'); await p.waitForURL('**/guide.html');
+      const broken = await p.evaluate(async () => { const out = []; for (const i of document.images) { i.loading = 'eager'; await i.decode().catch(() => out.push(i.src)); } return out; });
+      assert.deepEqual(broken, []);
+      assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390);
+      assert.equal(await p.evaluate(() => [...document.querySelectorAll('nav a')].every((a) => document.querySelector(a.hash))), true);
+      await p.locator('.play').first().tap(); await p.waitForSelector('[data-go=classic]');
+    }),
+
     run('history', async () => {
       const p = await open(390, 745, { taught: true, motion: 'off' });
       await p.tap('[data-go=settings]'); await p.locator('[data-history]').scrollIntoViewIfNeeded(); await shot(p, 'settings2');
       assert(await p.locator('.about img').evaluate((i) => i.complete && i.naturalWidth > 0), 'icon loads');
       await p.tap('[data-history]'); await p.waitForTimeout(200); await shot(p, 'history');
-      assert.equal(await p.locator('.history section').count(), 7);
-      await p.locator('.history [data-close]').tap();
+      assert.equal(await p.locator('.history section').count(), 8);
+      await p.locator('.history [data-close]').tap(); await p.waitForSelector('.history', { state: 'detached' });
       assert.equal(await p.locator('dialog').count(), 1, 'returns to Settings');
     }),
 
