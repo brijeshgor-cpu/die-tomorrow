@@ -18,7 +18,7 @@ export const ENDLESS = { start: 8, bank: 8, first: 30, step: 3 };
  * clock runs faster every few rounds so that every game ends. Relaxed doubles
  * both the starting time and what cards buy.
  */
-export const RUSH = { start: 90, card: { 2: 4, 3: 7, 4: 11, 5: 16 }, heat: 5, every: 5, faster: 0.15 };
+export const RUSH = { start: 120, card: { 2: 4, 3: 7, 4: 11, 5: 16 }, heat: 5, every: 5, faster: 0.15 };
 const ROUNDLESS = 9999;
 
 export const multiplierFor = (streak) => MULTIPLIERS[Math.min(Math.max(streak, 1), 4) - 1];

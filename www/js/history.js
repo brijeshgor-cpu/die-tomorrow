@@ -1,5 +1,8 @@
 // Version history, newest first. Shown in Settings; CHANGELOG.md is written from it by `npm run changelog`.
 export const HISTORY = [
+  { v: '2.8', date: '2026-12-29', name: 'Longer Rush', notes: [
+    'Rush starts with 120 seconds, up from 90. Relaxed starts with four minutes.',
+    'Rush has its own button on the home screen.'] },
   { v: '2.7', date: '2026-12-29', name: 'Rush', notes: [
     'A new mode: score all you can before the sun sets. Finished cards buy more time.',
     'A relaxed clock with twice the time, and its own best score.'] },

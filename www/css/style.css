@@ -291,6 +291,9 @@ button:disabled { cursor: default; }
 .ground .btn.go { background: #FFC93C; color: #2E2508; --edge: #C48F12; }
 .ground small { font-size: 14px; font-weight: 500; opacity: .85; text-align: right; }
 .ground em { display: block; font-style: normal; font-weight: 400; font-size: 14px; color: var(--ink-2); }
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ground .duo .btn { flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; padding: 12px 16px; line-height: 1.15; }
+.ground .duo .sunset { background: linear-gradient(#FFB25C, #FF8A6B); color: #33170C; --edge: #C75A3E; } .ground .duo .sunset :is(em, small) { color: inherit; }
 .modes { display: flex; justify-content: center; gap: 24px; }
 .modes .link { color: var(--ink); font: 600 17px/1.2 var(--display); } .modes small { display: block; line-height: 1; font-weight: 400; }
 nav { display: flex; justify-content: space-around; margin-top: 4px; padding-top: 6px; border-top: 2px solid var(--line); }
@@ -379,6 +382,7 @@ nav button { display: grid; justify-items: center; gap: 2px; padding: 8px 10px; 
 
 /* ── Reduced motion ─────────────────────────────────────── */
 .still *, .still *::before, .still *::after, .still ::backdrop { animation: none !important; transition: none !important; }
+@media (max-height: 700px) { .hero { height: 172px; padding-top: 14px; --h: 82px; } }
 @media (max-height: 640px) { .mark:not(.small) { font-size: 76px; } .tag { margin-top: 10px; font-size: 16px; } .hero { height: 104px; padding-top: 8px; --h: 62px; } .hero .h1 { display: none; } .ground { padding-top: 16px; } .ground .btn { min-height: 54px; margin-bottom: 8px; } }
 @media (max-width: 385px) { .wide.n5 { column-gap: 6px; padding-inline: 9px; } .wide.n5 h2 { font-size: 13.5px; } .wide.n5 .c-top { gap: 3px; } .wide.n5 .slots { gap: 2px; } }
 @media (max-width: 350px) { .wide.n5 { --s: 21px; } }

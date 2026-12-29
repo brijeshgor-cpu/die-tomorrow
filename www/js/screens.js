@@ -21,7 +21,7 @@ const modeStats = (m) => stats.modes[m] ?? emptyMode();
 export function home(go) {
   const today = dayKey(), day = stats.days[today], streak = dailyStreak(stats);
   const open = (m) => { const g = savedGame(m); return g && !g.over && (m !== 'daily' || g.date === today) ? g : null; };
-  const best = modeStats('classic').best, inClassic = open('classic'), inDaily = open('daily');
+  const best = modeStats('classic').best, inClassic = open('classic'), inDaily = open('daily'), inRush = open('rush');
   const small = (m, name) => `<button class="link" data-go="${m}">${name}${open(m) ? `<small>Round ${open(m).round}</small>` : ''}</button>`;
   setSky('home');
   const cloud = (c) => `<svg class="cloud ${c}" viewBox="0 0 120 50" aria-hidden="true"><path d="M22 48a18 18 0 010-36 24 24 0 0144-4 17 17 0 0127 11 15 15 0 015 29z"/></svg>`;
@@ -39,8 +39,11 @@ export function home(go) {
       </div>
       <div class="ground"><svg class="grass" viewBox="0 0 400 24" preserveAspectRatio="none" aria-hidden="true"><path d="M0 14C80 -4 150 2 220 12S350 22 400 6V25H0z"/></svg>
         <button class="btn go ready" data-go="classic"><span>${inClassic ? 'Continue Classic' : 'Play Classic'}</span><small>${inClassic ? `Round ${inClassic.round} of 10` : best ? `Best ${best}` : '10 rounds'}</small></button>
-        <button class="btn plain" data-go="daily"><span>${inDaily ? 'Continue Daily' : 'Daily Challenge'}<em>${day ? `Today’s score ${day.score}` : niceDate(new Date(), { weekday: 'long', day: 'numeric', month: 'long' })}</em></span><small>${streak ? `${streak}-day streak` : 'No streak yet'}</small></button>
-        <div class="modes">${small('rush', 'Rush')}${small('endless', 'Endless')}${small('practice', 'Practice')}</div>
+        <div class="duo">
+          <button class="btn plain" data-go="daily"><span>Daily<em>${day ? `Today’s score ${day.score}` : niceDate(new Date(), { weekday: 'short', day: 'numeric', month: 'short' })}</em></span><small>${inDaily ? `Continue round ${inDaily.round}` : streak ? `${streak}-day streak` : 'No streak yet'}</small></button>
+          <button class="btn plain sunset" data-go="rush"><span>Rush<em>Beat the sunset</em></span><small>${inRush ? `Continue round ${inRush.round}` : modeStats('rush').best ? `Best ${modeStats('rush').best}` : `${RUSH.start} seconds`}</small></button>
+        </div>
+        <div class="modes">${small('endless', 'Endless')}${small('practice', 'Practice')}</div>
         <nav>
           <button data-go="stats">${ICON.stats}Statistics</button>
           <button data-go="help">${ICON.help}How to Play</button>
@@ -244,7 +247,7 @@ export function rushIntro() {
       <p>Reaching ×2 adds ${RUSH.heat} more seconds. The sun sinks faster every ${RUSH.every} rounds.</p>`,
     actions: [
       { label: `<span>Start</span><small>${best('rush') || `${RUSH.start} seconds`}</small>`, value: 'normal', kind: 'go ready' },
-      { label: `<span>Relaxed<em>Twice the time</em></span><small>${best('relaxed') || '3 minutes'}</small>`, value: 'relaxed', kind: 'plain' },
+      { label: `<span>Relaxed<em>Twice the time</em></span><small>${best('relaxed') || `${RUSH.start / 30} minutes`}</small>`, value: 'relaxed', kind: 'plain' },
     ],
   });
 }

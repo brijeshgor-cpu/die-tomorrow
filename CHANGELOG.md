@@ -1,5 +1,12 @@
 # Version history
 
+## 2.8 – Longer Rush
+
+29 December 2026
+
+- Rush starts with 120 seconds, up from 90. Relaxed starts with four minutes.
+- Rush has its own button on the home screen.
+
 ## 2.7 – Rush
 
 29 December 2026
