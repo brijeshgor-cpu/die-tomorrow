@@ -6,6 +6,8 @@
 
 - The Long Year follows the calendar: a new week opens every Monday, with its own cards and targets.
 - A map of the year keeps your best week totals. Replay any open week with new dice.
+- The how-to-play guide now covers the Long Year and all 12 charms.
+- Fixed: Second Thoughts’ buttons could cover slots on the bottom card.
 
 ## 3.0 – The Long Year
 

@@ -277,8 +277,8 @@ button:disabled { cursor: default; }
 .tray[data-n='6'] { gap: 7px; } .tray[data-n='7'] { gap: 5px; }
 .tray[data-n='6'] .spot { width: min(clamp(40px, 13.2vw, 62px), 8vh); } .tray[data-n='7'] .spot { width: min(clamp(36px, 11.4vw, 56px), 8vh); }
 .tomorrow:has([data-keep='2']) { padding-left: 12px; gap: 6px; } .tomorrow:has([data-keep='2']) .keep { width: clamp(36px, min(11vw, 6.6vh), 52px); }
-.turn { position: absolute; z-index: 5; display: flex; gap: 6px; padding: 5px; border-radius: 18px; background: var(--ink); transform: translate(-50%, -100%); } .turn[hidden] { display: none; }
-.turn button { width: 44px; height: 44px; border-radius: 13px; background: var(--card); color: var(--ink); font: 700 26px/1 var(--display); } .turn button:disabled { opacity: .35; }
+.turn { display: flex; gap: 14px; } .turn[hidden], .turn [hidden], .charms:has(.turn:not([hidden])) > .charm { display: none; }
+.turn .charm { background: var(--ink); color: var(--card); padding: 2px 6px 2px 14px; gap: 8px; font-size: 14px; } .turn i { width: 26px; height: 26px; display: block; }
 
 .week, .charmbook { display: flex; flex-direction: column; } .week .where h1, .charmbook .where h1 { font: 700 19px/1.2 var(--display); }
 .week h2 { margin: 22px 0 8px; } .week .actions { margin-top: auto; padding-top: 22px; } .week .actions .btn.plain { justify-content: space-between; } .week .actions small { font: 500 15px/1.2 var(--text); } .week .actions .link { justify-self: center; }

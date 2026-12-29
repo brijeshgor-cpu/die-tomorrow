@@ -55,7 +55,7 @@ export class GameView {
           <output class="score" aria-label="Score"></output>
           <p class="under"><span class="best"></span><span class="mult"></span></p>
         </div>
-        ${g.charms?.length ? `<div class="charms" role="group" aria-label="Your charms">${g.charms.map(chip).join('')}</div>` : ''}
+        ${g.charms?.length ? `<div class="charms" role="group" aria-label="Your charms">${g.charms.map(chip).join('')}<div class="turn" hidden role="group" aria-label="Turn this die"><button class="charm" data-turn="-1"></button><button class="charm" data-turn="1"></button></div></div>` : ''}
         <div class="coach" hidden></div>
         <div class="board" role="group" aria-label="Objectives"></div>
         <div class="tray" data-loc="hand" aria-hidden="true">${'<span class="spot"></span>'.repeat(this.spots(g))}</div>
@@ -67,7 +67,6 @@ export class GameView {
           <button class="waste"><span>Waste</span></button>
         </div>
         <div class="layer"></div>
-        <div class="turn" hidden role="group" aria-label="Turn this die"><button data-turn="-1" aria-label="One lower">−</button><button data-turn="1" aria-label="One higher">+</button></div>
         <footer class="foot">
           <button class="icon ring" data-act="undo" aria-label="Undo">${ICON.undo}</button>
           ${g.mode === 'practice' ? `<button class="btn quiet" data-act="hint">Hint</button>` : ''}
@@ -322,16 +321,20 @@ export class GameView {
     this.coach?.mark();
   }
 
-  /** Second Thoughts: buttons above a saved die to turn it. */
+  /** Second Thoughts: while a saved die is picked up, the charm row offers to turn it. */
   drawTurn() {
-    const box = $('.turn', this.el), id = this.sel, d = id != null && !this.busy ? E.dieById(this.g, id) : null;
+    const box = $('.turn', this.el);
+    if (!box) return;
+    const id = this.sel, d = id != null && !this.busy ? E.dieById(this.g, id) : null;
     const can = d ? [-1, 1].map((by) => E.canTurn(this.g, id, by)) : [];
     box.hidden = !can.some(Boolean);
     if (box.hidden) return;
-    $$('button', box).forEach((b, i) => { b.disabled = !can[i]; });
-    const { x, y, size } = this.anchor(d);
-    box.style.left = `${Math.max(58, x)}px`;
-    box.style.top = `${y - size * 0.68}px`;
+    $$('button', box).forEach((b, i) => {
+      const v = d.v + (i ? 1 : -1);
+      b.hidden = !can[i];
+      if (can[i]) b.innerHTML = `Turn to <i data-set="gold">${face(v)}</i>`;
+      b.setAttribute('aria-label', `Turn to ${WORDS[v]}`);
+    });
   }
 
   turn(by) {

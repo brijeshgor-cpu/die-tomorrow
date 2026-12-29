@@ -21,7 +21,7 @@ nav { display: flex; flex-wrap: wrap; gap: 8px; } nav a { padding: 10px 15px; bo
 .hills { display: block; width: 100%; height: clamp(40px, 9vw, 90px); margin-bottom: -1px; }
 
 section { padding-block: clamp(56px, 9vw, 96px); scroll-margin-top: -20px; } section > .wrap { display: grid; gap: 28px; }
-.s1 { background: #8CC873; } .s2 { background: #FFF0C4; } .s3 { background: #FFE4D2; } .s4 { background: #FFD0B5; } .s5 { background: #E3D8F6; } .s6 { background: #433A78; } .s7 { background: #1B2147; }
+.s1 { background: #8CC873; } .s2 { background: #FFF0C4; } .s3 { background: #FFE4D2; } .s4 { background: #FFD0B5; } .s5 { background: #E3D8F6; } .sy { background: #FFC9DA; } .s6 { background: #433A78; } .s7 { background: #1B2147; }
 .s6, .s7 { color: #F5F3FF; } .s6 :focus-visible, .s7 :focus-visible { outline-color: var(--sun); }
 .split { display: grid; gap: 24px; align-items: center; } .split + .split { margin-top: 28px; }
 .say { display: grid; gap: 14px; max-width: 32em; }
@@ -39,10 +39,10 @@ table { border-collapse: collapse; } th { text-align: left; font: 600 16px/1.3 v
 .steps { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; align-items: end; } .steps li { display: grid; gap: 6px; font-size: 15px; line-height: 1.3; text-align: center; }
 .steps b { display: grid; place-items: center; border-radius: 16px; font: 700 clamp(20px, 5.4vw, 34px)/1 var(--display); height: 70px; background: #fff; } .steps li:nth-child(2) b { height: 92px; background: #FFC93C; } .steps li:nth-child(3) b { height: 118px; background: #FF9F5A; } .steps li:nth-child(4) b { height: 150px; background: #FF8163; }
 
-.scroll { overflow-x: auto; } .sym { width: 100%; } .sym td { font-size: 17px; line-height: 1.4; } .sym td:last-child { font-weight: 600; }
+.scroll { overflow-x: auto; } .sym { width: 100%; } .sym td { font-size: 17px; line-height: 1.4; } .sym td:last-child { font-weight: 600; } .charms td:first-child { font: 600 19px/1.3 var(--display); white-space: nowrap; } .sym.charms td:last-child { font-weight: 400; } .sym.charms td:last-child::before { content: none; }
 .g { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; } .g u { display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 5px; border-radius: 9px; background: #fff; text-decoration: none; font-weight: 700; font-size: 14px; box-shadow: 0 0 0 1px rgb(34 51 43 / .14); } .g em { font-style: normal; font-weight: 700; font-size: 15px; } .g svg { width: 11px; display: block; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .tips { list-style: none; display: grid; gap: 22px; max-width: 40em; } .tips b { display: block; font: 600 22px/1.3 var(--display); color: var(--sun); }
-.modes { gap: 4px; } .modes dt { font-size: 23px; color: var(--sun); } .modes dd { margin-bottom: 16px; }
+.modes { gap: 4px; } .modes dt { font-size: 23px; color: var(--sun); } .modes dd { margin-bottom: 16px; } .modes a { color: inherit; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; } .two img { border-radius: 18px; }
 
 @media (max-width: 559px) { .sym thead { display: none; } .sym tr { display: grid; padding: 14px 0; gap: 6px; border-bottom: 1.5px solid rgb(34 51 43 / .16); } .sym td { padding: 0; border: 0; } .sym td:last-child::before { content: 'Example: '; font-weight: 400; } }

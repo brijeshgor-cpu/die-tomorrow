@@ -60,7 +60,7 @@ export function weekScreen(run, stats, playing, other, go) {
   listen($('.week'), go);
 }
 
-const plus = (names) => (names.length ? `<p class="unlock">${names.map((id) => icon(id)).join('')}<span>${names.map((id) => CHARM_BY_ID[id].name).join(' and ')} earned. ${names.length > 1 ? 'They can' : 'It can'} turn up at night in the Long Year.</span></p>` : '');
+const plus = (names) => (names.length ? `<p class="unlock">${names.map((id) => icon(id)).join('')}<span>${new Intl.ListFormat('en-GB').format(names.map((id) => CHARM_BY_ID[id].name))} earned. ${names.length > 1 ? 'They can' : 'It can'} turn up at night in the Long Year.</span></p>` : '');
 export const charmsEarned = plus;
 
 /** After a day: the result, then tonight's choice or the end of the week. */

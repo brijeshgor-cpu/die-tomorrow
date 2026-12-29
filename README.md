@@ -18,7 +18,7 @@ Play today. Plan tomorrow. A dice strategy game in plain HTML, CSS, SVG and Java
 | `www/js/objectives.js` | The 76 objectives (48 originals, 28 variations) and legal-placement tables |
 | `www/js/details.js` | Card explanations shown on tap; examples are checked by tests |
 | `www/js/history.js` | Version history shown in Settings; `npm run changelog` writes `CHANGELOG.md` from it |
-| `www/guide.html`, `www/guide/` | How-to-play guide. `test/guide-shots.cjs` retakes its screenshots after a visual change |
+| `www/guide.html`, `www/guide/` | How-to-play guide. `test/guide-shots.cjs` retakes its screenshots after a visual change, and `test/guide.py` builds the page from them |
 | `www/js/rng.js` | Seeded randomness |
 | `www/js/planner.js` | Computer players, also used for Practice hints |
 | `www/js/game.js`, `tutorial.js`, `screens.js` | Interface |
