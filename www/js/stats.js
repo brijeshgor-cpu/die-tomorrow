@@ -23,6 +23,13 @@ export function record(stats, g) {
   if (stats.seen.includes(g.id)) return none;
   stats.seen = [...stats.seen, g.id].slice(-50);
 
+  // Feats that earn charms count in every mode.
+  const k = (stats.marks ??= { round: 0, fives: 0, streak: 0 });
+  k.round = Math.max(k.round, ...g.history.map((h) => h.points ?? 0));
+  k.fives += g.fives ?? 0;
+  k.streak = Math.max(k.streak, g.bestStreak);
+  if (g.mode === 'week') return none;
+
   if (g.mode === 'daily') {
     const day = stats.days[g.date];
     if (day) {

@@ -267,6 +267,39 @@ button:disabled { cursor: default; }
 .buys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .buys div { display: grid; justify-items: center; padding: 10px 2px; border-radius: 14px; background: var(--well); }
 .buys dt { font-size: 13px; color: var(--ink-2); } .buys dd { font: 700 19px/1.25 var(--display); }
 
+/* ── The Long Year ──────────────────────────────────────── */
+.charms { flex: none; display: flex; justify-content: center; gap: 6px; }
+.charm { display: flex; align-items: center; gap: 4px; min-height: 30px; padding: 3px 10px 3px 6px; border-radius: 99px; background: var(--card); font: 600 13px/1.1 var(--display); white-space: nowrap; position: relative; } .charm::after { content: ''; position: absolute; inset: -7px 0; }
+.charm .ico { width: 18px; height: 18px; flex: none; }
+.best.met { color: var(--ink); font-weight: 600; }
+.pts.up { background: #FFF3B8; box-shadow: 0 0 0 2px #FFC93C; }
+.fog .track { visibility: hidden; }
+.tray[data-n='6'] { gap: 7px; } .tray[data-n='7'] { gap: 5px; }
+.tray[data-n='6'] .spot { width: min(clamp(40px, 13.2vw, 62px), 8vh); } .tray[data-n='7'] .spot { width: min(clamp(36px, 11.4vw, 56px), 8vh); }
+.tomorrow:has([data-keep='2']) { padding-left: 12px; gap: 6px; } .tomorrow:has([data-keep='2']) .keep { width: clamp(36px, min(11vw, 6.6vh), 52px); }
+.turn { position: absolute; z-index: 5; display: flex; gap: 6px; padding: 5px; border-radius: 18px; background: var(--ink); transform: translate(-50%, -100%); } .turn[hidden] { display: none; }
+.turn button { width: 44px; height: 44px; border-radius: 13px; background: var(--card); color: var(--ink); font: 700 26px/1 var(--display); } .turn button:disabled { opacity: .35; }
+
+.week, .charmbook { display: flex; flex-direction: column; } .week .where h1, .charmbook .where h1 { font: 700 19px/1.2 var(--display); }
+.week h2 { margin: 22px 0 8px; } .week .actions { margin-top: auto; padding-top: 22px; } .week .actions .btn.plain { justify-content: space-between; } .week .actions small { font: 500 15px/1.2 var(--text); } .week .actions .link { justify-self: center; }
+.arc { list-style: none; padding: 0; display: flex; justify-content: space-between; margin: 40px 0 6px; }
+.arc li { display: grid; justify-items: center; gap: 5px; transform: translateY(calc(var(--up) * -26px)); font-size: 13px; color: var(--ink-2); }
+.arc b { width: clamp(36px, 11vw, 46px); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; font: 600 14px/1 var(--display); border: 2px dashed var(--line); font-variant-numeric: tabular-nums; }
+.arc .won b { background: #FFC93C; color: #2E2508; border: 0; } .arc .missed b { background: var(--urgent); color: var(--bg); border: 0; }
+.arc .now b { background: var(--card); color: var(--ink); border: 3px solid #F2764F; } .arc .now { color: var(--ink); font-weight: 600; }
+.week .ask { background: var(--card); border-radius: 20px; padding: 16px 18px; } .week .ask h2 { margin: 0 0 4px; font-size: 24px; } .ask p + p { margin-top: 10px; }
+.carried { display: flex; align-items: center; gap: 8px; } .carried i { width: 34px; height: 34px; } .carried span { margin-right: 4px; }
+.ways { padding-left: 20px; margin: 20px 0 0; display: grid; gap: 8px; line-height: 1.4; }
+.held { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; } .held li { display: grid; grid-template-columns: 26px 1fr; gap: 12px; line-height: 1.35; font-size: 15px; } .held b { display: block; font: 600 17px/1.3 var(--display); }
+.charmbook .held { margin-top: 20px; gap: 20px; } .charmbook .note { text-align: center; }
+.todo { display: flex; justify-content: space-between; gap: 12px; margin: 8px 0 5px; font-size: 14px; color: var(--ink-2); } .todo span + span { white-space: nowrap; } .held .rail { display: block; }
+.locked .ico { opacity: .6; }
+.pickbox h2 { font: 700 20px/1.2 var(--display); text-align: center; margin-bottom: 10px; } .drop p { text-align: center; margin: 14px 0 8px; font-weight: 600; } .drop[hidden] { display: none; }
+.offer { display: grid; gap: 8px; } .offer button { display: grid; grid-template-columns: 28px 1fr; align-items: center; gap: 12px; text-align: left; padding: 11px 16px; border-radius: 18px; background: var(--card); font-size: 15px; line-height: 1.35; border: 2.5px solid transparent; }
+.offer b { display: block; font: 600 17px/1.25 var(--display); } .offer [aria-pressed=true] { border-color: var(--second); }
+.night .arc { margin-top: 24px; } .night .sunbox { padding-block: clamp(8px, 2vh, 24px) 12px; } .night .score.final { font-size: clamp(64px, 20vw, 92px); margin: 0 0 4px; } .unlock .ico { flex: none; }
+.ground .blossom { background: #FFC3D6; color: #43182A; --edge: #D0839D; } .ground .blossom :is(em, small) { color: inherit; }
+
 /* ── Home ───────────────────────────────────────────────── */
 .home { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 .sky { --edge-pad: max(24px, calc(50% - 236px)); position: relative; flex: 1 1 56%; display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top) + 36px) var(--edge-pad) 0; overflow: hidden; }
@@ -279,7 +312,7 @@ button:disabled { cursor: default; }
 .c1 { right: calc(var(--edge-pad) - 6px); top: 34px; } .c2 { left: calc(var(--edge-pad) - 60px); top: 47%; width: 70px; animation-duration: 19s; }
 @keyframes drift { to { transform: translateX(26px); } }
 .hills { position: absolute !important; left: 0; bottom: 0; width: 100%; height: 38%; } .hills .far { fill: var(--grass-3); } .hills .near { fill: var(--grass-2); }
-.hero { margin-top: auto; padding-top: 24px; display: flex; align-items: flex-end; height: clamp(140px, 31vh, 270px); --h: min(25vw, 14.5vh, 124px); }
+.hero { margin-top: auto; padding-top: 24px; display: flex; align-items: flex-end; height: clamp(120px, 23vh, 250px); --h: min(24vw, 11vh, 118px); }
 .hero span { flex: none; display: block; width: var(--h); height: var(--h); cursor: pointer; filter: drop-shadow(0 6px 0 rgb(30 60 30 / .16)); }
 .hero .h0 { margin-right: 4px; rotate: -3deg; }
 .hero .h1 { margin-left: calc(var(--h) * -.56); margin-right: calc(var(--h) * -.44); margin-bottom: calc(var(--h) * .98); rotate: 9deg; }
@@ -383,10 +416,14 @@ nav button { display: grid; justify-items: center; gap: 2px; padding: 8px 10px; 
 
 /* ── Reduced motion ─────────────────────────────────────── */
 .still *, .still *::before, .still *::after, .still ::backdrop { animation: none !important; transition: none !important; }
-@media (max-height: 700px) { .hero { height: 172px; padding-top: 14px; --h: 82px; } }
-@media (max-height: 640px) { .mark:not(.small) { font-size: 76px; } .tag { margin-top: 10px; font-size: 16px; } .hero { height: 104px; padding-top: 8px; --h: 62px; } .hero .h1 { display: none; } .ground { padding-top: 16px; } .ground .btn { min-height: 54px; margin-bottom: 8px; } }
+@media (max-height: 700px) { .hero { height: 104px; padding-top: 14px; --h: 74px; } .hero .h1 { display: none; } .ground .btn { margin-bottom: 11px; min-height: 58px; } .ground .duo .btn { padding-block: 9px; gap: 4px; } }
+@media (max-height: 640px) { .mark:not(.small) { font-size: 76px; } .tag { margin-top: 10px; font-size: 16px; } .hero { height: 72px; padding-top: 4px; --h: 54px; } .ground { padding-top: 16px; } .ground .btn { min-height: 54px; margin-bottom: 8px; } }
 @media (max-width: 385px) { .wide.n5 { column-gap: 6px; padding-inline: 9px; } .wide.n5 h2 { font-size: 13.5px; } .wide.n5 .c-top { gap: 3px; } .wide.n5 .slots { gap: 2px; } }
 @media (max-width: 350px) { .wide.n5 { --s: 21px; } }
 
 /* Longest card names on the narrowest phones. */
 @media (max-width: 340px) { .card .name { font-size: 13px; letter-spacing: -.03em; } .card:not(:last-child) .pts { padding-inline: 7px; } }
+
+/* Three places in Tomorrow, or three charms, on narrow phones. */
+@media (max-width: 385px) { .tomorrow:has([data-keep='2']) strong { font-size: 12px; letter-spacing: 0; } .lower:has([data-keep='2']) .waste { width: 68px; } .charm { font-size: 12px; padding-inline: 6px 8px; gap: 3px; } .charm .ico { width: 15px; height: 15px; } }
+@media (max-width: 350px) { .charms { gap: 4px; } .charm { padding-inline: 8px; } .charm .ico { display: none; } .tomorrow:has([data-keep='2']) .keep { width: 33px; } .tomorrow:has([data-keep='2']) { padding-inline: 9px 6px; gap: 4px; } .lower:has([data-keep='2']) .waste { width: 60px; } }

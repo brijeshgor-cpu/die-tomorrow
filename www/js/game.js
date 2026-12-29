@@ -7,6 +7,8 @@ import { BY_ID } from './objectives.js';
 import { face, WORDS } from './dice.js';
 import { sound } from './sound.js';
 import { prefs, keepGame } from './store.js';
+import { chip, charmInfo } from './weekui.js';
+import { DAYS } from './week.js';
 import { burst, setSky, $, $$, el, say, wait, still, animate, ICON, wordmark, times, plural, clock } from './ui.js';
 
 const ARROW = {
@@ -31,6 +33,8 @@ const HUES = {
   parity: 'coral', range: 'coral', gap: 'leaf', ratio: 'leaf', equation: 'leaf', set: 'rose',
 };
 
+const COUNT = ['no', 'one', 'two', 'three'];
+
 const MESSAGES = {
   locked: 'That die is locked in.',
 };
@@ -51,17 +55,19 @@ export class GameView {
           <output class="score" aria-label="Score"></output>
           <p class="under"><span class="best"></span><span class="mult"></span></p>
         </div>
+        ${g.charms?.length ? `<div class="charms" role="group" aria-label="Your charms">${g.charms.map(chip).join('')}</div>` : ''}
         <div class="coach" hidden></div>
         <div class="board" role="group" aria-label="Objectives"></div>
-        <div class="tray" data-loc="hand" aria-hidden="true">${'<span class="spot"></span>'.repeat(5)}</div>
+        <div class="tray" data-loc="hand" aria-hidden="true">${'<span class="spot"></span>'.repeat(this.spots(g))}</div>
         <div class="lower">
-          <div class="tomorrow" role="group" aria-label="Tomorrow. Save up to two dice for your next round.">
+          <div class="tomorrow" role="group" aria-label="Tomorrow. Save up to ${COUNT[E.saveMax(g)]} dice for your next round.">
             <i class="t-stars" aria-hidden="true"></i><i class="t-sun" aria-hidden="true"></i><i class="t-hill" aria-hidden="true"></i><div class="t-text"><strong>TOMORROW</strong><span class="t-sub"></span></div>
-            <button class="keep" data-keep="0"></button><button class="keep" data-keep="1"></button>
+            ${Array.from({ length: E.saveMax(g) }, (_, i) => `<button class="keep" data-keep="${i}"></button>`).join('')}
           </div>
           <button class="waste"><span>Waste</span></button>
         </div>
         <div class="layer"></div>
+        <div class="turn" hidden role="group" aria-label="Turn this die"><button data-turn="-1" aria-label="One lower">−</button><button data-turn="1" aria-label="One higher">+</button></div>
         <footer class="foot">
           <button class="icon ring" data-act="undo" aria-label="Undo">${ICON.undo}</button>
           ${g.mode === 'practice' ? `<button class="btn quiet" data-act="hint">Hint</button>` : ''}
@@ -78,6 +84,9 @@ export class GameView {
     if (this.rush) this.startClock();
     if (hooks.coach) (this.coach = hooks.coach).start(this);
   }
+
+  /** Places in the tray: five, or more when charms bring extra dice. */
+  spots(g) { return Math.max(5, E.saveMax(g) + E.NEW, ...g.dice.map((d) => d.spot + 1)); }
 
   destroy() {
     this.dead = true;
@@ -148,20 +157,24 @@ export class GameView {
   drawHeader() {
     const { g } = this, left = E.roundsLeft(g), endless = g.mode === 'endless';
     $('.round', this.el).textContent = this.rush ? `Round ${g.round}${g.relaxed ? ', relaxed' : ''}` : g.mode === 'tutorial' ? 'Tutorial'
-      : endless ? `Round ${g.round}, ${left} left` : `Round ${g.round} of ${g.total}`;
+      : g.week ? `${DAYS[g.week.day - 1].name}, round ${g.round} of ${g.total}` : endless ? `Round ${g.round}, ${left} left` : `Round ${g.round} of ${g.total}`;
     if (this.rush) this.drawClock();
     const done = endless ? g.meter / g.goal : (g.round - 1) / g.total;
     if (!this.rush) $('.progress i', this.el).style.width = `${done * 100}%`;
     // The day passes as the game does. Endless loops through it.
     if (!this.rush) setSky(endless ? Math.floor((g.round - 1) / 2) % 5 : Math.floor(((g.round - 1) / g.total) * 5));
     $('.score', this.el).textContent = this.shown;
-    $('.best', this.el).textContent = endless ? `${g.goal - g.meter} pts to an extra round`
+    $('.best', this.el).classList.toggle('met', !!g.week && g.score >= g.week.target);
+    $('.best', this.el).textContent = g.week ? (g.score >= g.week.target ? `Target ${g.week.target} met` : `Target ${g.week.target}`) : endless ? `${g.goal - g.meter} pts to an extra round`
       : g.mode === 'practice' ? 'Practice' : this.hooks.best ? `${g.mode === 'daily' ? 'Best daily' : 'Best'} ${this.hooks.best}` : 'No best yet';
     const m = E.multiplierFor(g.streak + 1);
     $('.mult', this.el).innerHTML = `<span class="pips" aria-hidden="true">${[1, 2, 3, 4].map((n) => `<i class="${n <= g.streak ? 'on' : ''}"></i>`).join('')}</span><b class="badge">${times(m)}</b> this round`;
     $('.mult', this.el).dataset.heat = Math.min(g.streak, 3);
-    $('.t-sub', this.el).textContent = left === 1 && !endless ? 'No tomorrow left. Play them all!' : 'Save up to two for next round.';
+    $('.t-sub', this.el).textContent = this.final() ? 'No tomorrow left. Play them all!' : `Save up to ${COUNT[E.saveMax(g)]} for ${g.week && left === 1 ? DAYS[g.week.day].name : 'next round'}.`;
   }
+
+  /** True when nothing saved now could ever be used. */
+  final() { const { g } = this; return E.roundsLeft(g) === 1 && g.mode !== 'endless' && !(g.week && g.week.day < DAYS.length); }
 
   drawBoard(fresh) {
     const { g } = this, board = $('.board', this.el);
@@ -178,11 +191,15 @@ export class GameView {
       node.style.order = pos;
       node.classList.toggle('wide', pos === 4);
       if (board.children[pos] !== node) board.insertBefore(node, board.children[pos] ?? null);
-      const lost = E.outOfReach(g, c) || (c.left === 1 && !E.finishableNow(g, c)), last = !lost && c.left === 1 && (E.roundsLeft(g) > 1 || g.mode === 'endless');
+      const fog = !!g.week?.fog, now = E.worth(g, fog ? { ...c, left: 9 } : c), pts = $('.pts', node);
+      pts.textContent = now;
+      pts.classList.toggle('up', now > BY_ID[c.id].pts);
+      node.classList.toggle('fog', fog);
+      const lost = !fog && (E.outOfReach(g, c) || (c.left === 1 && !E.finishableNow(g, c))), last = !fog && !lost && c.left === 1 && (E.roundsLeft(g) > 1 || g.mode === 'endless');
       node.classList.toggle('urgent', last);
       node.classList.toggle('lost', lost);
       node.classList.toggle('filled', E.isFilled(g, c));
-      $('.left', node).textContent = lost ? 'Can’t finish' : c.left === 1 ? 'Last round' : `${c.left} rounds`;
+      $('.left', node).textContent = fog ? '? rounds' : lost ? 'Can’t finish' : c.left === 1 ? 'Last round' : `${c.left} rounds`;
       $$('.life i', node).forEach((i, k) => i.classList.toggle('on', k < c.left));
       c.slots.forEach((v, i) => {
         const s = node.slots[i];
@@ -240,6 +257,9 @@ export class GameView {
 
   drawDice(snap) {
     const { g } = this;
+    const tray = $('.tray', this.el), want = this.spots(g);
+    if (tray.children.length !== want) { tray.innerHTML = '<span class="spot"></span>'.repeat(want); this.base = 0; }
+    tray.dataset.n = want;
     this.base = $('.spot', this.el).getBoundingClientRect().width;
     this.layer.style.setProperty('--base', `${this.base}px`);
     // Spaces left empty because fewer than two dice were saved.
@@ -252,8 +272,10 @@ export class GameView {
       if (isNew) {
         node = el(`<button class="die" data-die="${d.id}"><span class="body">${face(d.v)}</span></button>`);
         this.dice.set(d.id, node);
+        node.v = d.v;
         this.layer.append(node);
       }
+      if (node.v !== d.v) { node.v = d.v; $('.body', node).innerHTML = face(d.v); }
       if (this.drag?.id === d.id && this.drag.on) return;
       if (isNew || snap) node.classList.add('snap');
       this.setPos(node, this.anchor(d));
@@ -290,7 +312,8 @@ export class GameView {
       k.classList.toggle('can', on && !d && this.allowed(this.sel, { at: 'save', i }));
       k.setAttribute('aria-label', `Tomorrow space ${i + 1}: ${d ? WORDS[d.v] : 'empty'}`);
     });
-    $('.tomorrow', this.el).dataset.n = E.savedCount(this.g);
+    $('.tomorrow', this.el).dataset.n = Math.min(2, E.savedCount(this.g));
+    this.drawTurn();
     const w = $('.waste', this.el);
     w.classList.toggle('can', on && this.allowed(this.sel, { at: 'waste' }));
     const n = this.g.dice.filter((d) => d.loc.at === 'waste').length;
@@ -299,9 +322,29 @@ export class GameView {
     this.coach?.mark();
   }
 
+  /** Second Thoughts: buttons above a saved die to turn it. */
+  drawTurn() {
+    const box = $('.turn', this.el), id = this.sel, d = id != null && !this.busy ? E.dieById(this.g, id) : null;
+    const can = d ? [-1, 1].map((by) => E.canTurn(this.g, id, by)) : [];
+    box.hidden = !can.some(Boolean);
+    if (box.hidden) return;
+    $$('button', box).forEach((b, i) => { b.disabled = !can[i]; });
+    const { x, y, size } = this.anchor(d);
+    box.style.left = `${Math.max(58, x)}px`;
+    box.style.top = `${y - size * 0.68}px`;
+  }
+
+  turn(by) {
+    if (this.sel == null || !E.turn(this.g, this.sel, by)) return;
+    sound.place();
+    this.keep();
+    this.render();
+    say(`Turned to ${WORDS[E.dieById(this.g, this.sel).v]}.`);
+  }
+
   drawFoot() {
     const { g } = this, go = $('.go', this.el), ready = this.ready();
-    const need = E.mustUse(g), hand = E.handCount(g), last = E.roundsLeft(g) === 1, p = E.pending(g);
+    const need = E.mustUse(g), hand = E.handCount(g), last = this.final(), p = E.pending(g);
     const label = this.coach?.button?.() ?? (ready
       ? `<span>${hand && !last ? `Finish, save ${hand}` : 'Finish round'}</span>${p.points ? `<span class="plus">+${p.points}</span>` : ''}`
       : need ? `Use ${need} more` : `Save or use ${hand} more`);
@@ -352,6 +395,9 @@ export class GameView {
     if (act === 'undo') return this.undo();
     if (act === 'hint') return this.hint();
     if (act === 'go') return this.go();
+    const turn = e.target.closest('[data-turn]'), charm = e.target.closest('[data-charm]');
+    if (turn) return this.turn(Number(turn.dataset.turn));
+    if (charm) return charmInfo(charm.dataset.charm);
     const die = e.target.closest('.die');
     if (die) { if (e.detail === 0) this.tapDie(Number(die.dataset.die), true); return; }  // keyboard; pointers use up()
 
@@ -374,12 +420,14 @@ export class GameView {
     const slots = (d) => c.slots.some((_, i) => !E.refusal(g, d.id, { at: 'slot', uid, i }));
     const fit = [...new Set(hand.filter(slots).map((d) => d.v))].sort();
     const lost = this.cards.get(uid).classList.contains('lost');
+    const grown = E.worth(g, c) !== BY_ID[c.id].pts ? ` Worth ${E.worth(g, c)} right now.` : '';
     const status = E.isFilled(g, c) ? 'All filled. It scores when you finish the round.'
+      : g.week?.fog ? 'Fog hides how long it will stay.'
       : lost ? 'There aren’t enough suitable dice left to finish this one in time.'
       : c.left === 1 ? 'This is its last round.' : `It stays for ${c.left} more rounds, including this one.`;
     // The clock is stopped while this is open, so Rush does not work out the move for you.
     const fits = this.rush || E.isFilled(g, c) || !hand.length ? '' : fit.length ? `From your dice, ${listed(fit).replace(' or ', ' and ')} would fit.` : 'None of your dice fit right now.';
-    this.hooks.onInfo?.(c.id, { hue: HUES[BY_ID[c.id].fam], status, fits });
+    this.hooks.onInfo?.(c.id, { hue: HUES[BY_ID[c.id].fam], status: status + grown, fits });
   }
 
   /** Says which faces a slot wants, so a refusal teaches the rule. */
@@ -398,7 +446,7 @@ export class GameView {
   }
 
   dropOnSave(i, viaKey) {
-    const free = [0, 1].find((n) => !E.dieAt(this.g, { at: 'save', i: n }));
+    const free = [0, 1, 2].slice(0, E.saveMax(this.g)).find((n) => !E.dieAt(this.g, { at: 'save', i: n }));
     const to = i != null ? i : free;
     if (to == null) return this.toast('Tomorrow is full. Tap a saved die to swap it.');
     this.place(this.sel, { at: 'save', i: to }, viaKey);
@@ -570,12 +618,13 @@ export class GameView {
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); this.undo(); return; }
     if (e.ctrlKey || e.metaKey) return;
-    if (k >= '1' && k <= '5') { const d = this.g.dice.find((x) => x.spot === k - 1); if (d) { this.tapDie(d.id, true); } }
+    if (k >= '1' && k <= '7') { const d = this.g.dice.find((x) => x.spot === k - 1); if (d) { this.tapDie(d.id, true); } }
     else if (k === 'escape') { e.preventDefault(); if (this.sel != null) this.select(null); else this.hooks.onPause(); }
     else if (k === 't' && this.sel != null) this.dropOnSave(null, true);
     else if (k === 'w' && this.sel != null) this.place(this.sel, { at: 'waste' }, true);
     else if (k === 'u') this.undo();
     else if (k === 'f') this.go();
+    else if (k === '-' || k === '+' || k === '=') this.turn(k === '-' ? -1 : 1);
     else if (k.startsWith('arrow')) {
       const list = this.sel != null ? $$('.slot.can, .keep.can, .waste.can', this.el) : $$('.die', this.el);
       if (!list.length) return;
@@ -592,7 +641,7 @@ export class GameView {
     if (this.coach?.press?.()) return;
     if (!this.ready()) {
       const need = E.mustUse(this.g), hand = E.handCount(this.g);
-      this.toast(need ? `Tomorrow holds two. Play or discard ${plural(need, 'more die', 'more dice')}.` : `Save, play or discard ${plural(hand, 'more die', 'more dice')}.`);
+      this.toast(need ? `Tomorrow holds ${COUNT[E.saveMax(this.g)]}. Play or discard ${plural(need, 'more die', 'more dice')}.` : `Save, play or discard ${plural(hand, 'more die', 'more dice')}.`);
       return;
     }
     if (this.coach && !this.coach.mayFinish()) return;
@@ -652,6 +701,7 @@ export class GameView {
       await wait(ev.expired.length ? 340 : 160);
     }
     if (this.dead) return;
+    if (ev.net) this.toast('Safety Net caught your multiplier.');
     if (ev.extra) this.toast(`${plural(ev.extra, 'extra round')} earned.`);
     if (ev.over) {
       await wait(sunset ? 1100 : 450);

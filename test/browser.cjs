@@ -204,6 +204,71 @@ const errors = [];
       await p.tap('[data-go=stats]'); await p.tap('[data-mode=rush]'); await p.waitForTimeout(200); await shot(p, 'rush-stats');
     }),
 
+    // A whole week with every charm unlocked, then a lost one.
+    run('week', async () => {
+      const p = await open(390, 745, { taught: true, motion: 'off' });
+      const run = () => store(p, 'week');
+      await shot(p, 'w-home');
+      await p.tap('[data-go=week]'); await shot(p, 'w-monday');
+      await p.tap('[data-act=charms]'); await shot(p, 'w-book');
+      assert.equal(await p.locator('.held li').count(), 12);
+      assert.equal(await p.locator('.held .locked').count(), 6);
+      await p.tap('[data-act=back]');
+      await p.evaluate(() => { localStorage['die-tomorrow.stats'] = JSON.stringify({ v: 2, modes: {}, days: {}, seen: [], earned: [], charms: ['hot', 'owl', 'second', 'big', 'deep', 'sunrise'] }); });
+      await p.reload();
+      await p.tap('[data-go=week]');
+      const want = ['second', 'deep', 'early'];
+      for (let d = 1; d <= 7; d++) {
+        assert.equal((await run()).day, d);
+        if (d === 3) await shot(p, 'w-wednesday');
+        // Choose what tonight offers, so the awkward charms get tried together.
+        if (d < 4) await p.evaluate(([d, w]) => { const k = 'die-tomorrow.week', r = JSON.parse(localStorage[k]); r.charms = w.slice(0, d - 1); localStorage[k] = JSON.stringify(r); }, [d, want]);
+        await p.reload(); await p.tap('[data-go=week]');
+        await p.tap('[data-act=play]'); await p.waitForTimeout(250);
+        if (d === 4) await shot(p, 'w-fog');
+        if (d === 4) assert(!/\d rounds|Last/.test(await p.textContent('.board')), 'fog hides the rounds left');
+        for (let i = 0; i < (d === 7 ? 7 : 5); i++) {
+          if (d > 1 && i === 1) {
+            const kept = p.locator('.die.kept');
+            if (await kept.count()) {
+              await kept.first().tap(); await p.waitForTimeout(60);
+              const id = await kept.first().getAttribute('data-die'), val = async () => (await active(p)).dice.find((x) => x.id === Number(id)).v, was = await val();
+              const by = was < 6 ? 1 : -1;
+              if (d === 4) await shot(p, 'w-turn');
+              await p.tap(`[data-turn="${by}"]`);
+              assert.equal(await val(), was + by);
+              await p.tap('[data-act=undo]');
+              assert.equal(await val(), was);
+              if (await p.locator('.die.sel').count()) await kept.first().tap();
+            }
+          }
+          if (d === 2 && i === 2) { await p.reload(); await p.waitForTimeout(250); assert.equal((await active(p)).round, 3, 'comes back mid-day'); }
+          // Reach the target whatever the dice say.
+          if (i === 1) { await p.evaluate(() => { const k = 'die-tomorrow.games', s = JSON.parse(localStorage[k]); s.by.week.score = s.by.week.week.target; localStorage[k] = JSON.stringify(s); }); await p.reload(); await p.waitForTimeout(250); }
+          if (i === 4 && d === 5) await shot(p, 'w-friday');
+          await round(p);
+        }
+        const r = await run();
+        if (d === 7) break;
+        assert.equal(r.phase, 'night');
+        await p.waitForSelector('.night');
+        if (d === 1 || d === 4) await shot(p, `w-night${d}`);
+        assert.equal(await p.locator('[data-take]').count(), 3);
+        await p.locator('[data-take]').nth(0).tap();
+        if (r.charms.length === 3) { assert.equal(await p.locator('.go.ready').count(), 0); await p.locator('[data-drop]').nth(1).tap(); await shot(p, 'w-swap'); }
+        await p.tap('[data-act=dawn]');
+      }
+      await p.waitForSelector('.isbest'); await shot(p, 'w-won');
+      assert.equal((await run()).phase, 'won');
+      assert.deepEqual((await store(p, 'stats')).week, { runs: 1, wins: 1 });
+      await p.tap('[data-act=again]'); assert.equal((await run()).day, 1);
+      await p.tap('[data-act=play]'); await p.waitForTimeout(200);
+      for (let i = 0; i < 5; i++) await round(p, 'random');
+      await p.waitForSelector('.night'); await shot(p, 'w-lost');
+      const end = await run();
+      assert.equal(end.phase, end.scores[0] >= 80 ? 'night' : 'lost');
+    }),
+
     run('guide', async () => {
       const p = await open(390, 745, { taught: true, motion: 'off' });
       await p.tap('[data-go=help]'); await p.waitForTimeout(200); await shot(p, 'help-link');
@@ -220,7 +285,7 @@ const errors = [];
       await p.tap('[data-go=settings]'); await p.locator('[data-history]').scrollIntoViewIfNeeded(); await shot(p, 'settings2');
       assert(await p.locator('.about img').evaluate((i) => i.complete && i.naturalWidth > 0), 'icon loads');
       await p.tap('[data-history]'); await p.waitForTimeout(200); await shot(p, 'history');
-      assert.equal(await p.locator('.history section').count(), 13);
+      assert.equal(await p.locator('.history section').count(), 14);
       await p.locator('.history [data-close]').tap(); await p.waitForSelector('.history', { state: 'detached' });
       assert.equal(await p.locator('dialog').count(), 1, 'returns to Settings');
     }),

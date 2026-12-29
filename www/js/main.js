@@ -1,32 +1,46 @@
 // Navigation and the life of a game: start, resume, record, finish.
 import { newGame } from './engine.js';
 import { freshSeed } from './rng.js';
-import { prefs, savedGame, activeMode, dropGame, leaveGame, keepGame, savePrefs } from './store.js';
+import { prefs, savedGame, activeMode, dropGame, leaveGame, keepGame, savePrefs, load, save } from './store.js';
 import { record, recordKey, dayKey, unlocked, DICE_SETS } from './stats.js';
 import { GameView } from './game.js';
+import { newRun, dayGame, endDay, dawn, owned } from './week.js';
+import { weekScreen, dayEnd, charmScreen } from './weekui.js';
 import { Coach, tutorialGame } from './tutorial.js';
 import { home, results, statistics, settings, help, cardInfo, rushIntro, stats, saveStats } from './screens.js';
 import { app, applyPrefs, sheet } from './ui.js';
 
 let view = null;
+let run = load('week', null);
+const saveRun = () => save('week', run);
+
+/** Marks newly earned charms as owned for good, and returns them. */
+function earnCharms() {
+  const fresh = owned(stats).filter((id) => !stats.charms?.includes(id));
+  stats.charms = owned(stats);
+  return fresh;
+}
+earnCharms();        // quietly, for anything earned before charms existed
 const clear = () => { view?.destroy(); view = null; scrollTo(0, 0); };
 
 function goHome() {
   clear();
   leaveGame();
-  home(go);
+  home(go, run);
 }
 
 async function go(where) {
   if (where === 'stats') { statistics(goHome); return scrollTo(0, 0); }
-  if (where === 'settings') { await settings(); return home(go); }
+  if (where === 'settings') { await settings(); return home(go, run); }
   if (where === 'help') { if (await help() === 'tutorial') teach(null); return; }
   if (!prefs.taught) return teach(where);
+  if (where === 'week') return week();
   start(where);
 }
 
 function resumable(mode) {
   const g = savedGame(mode);
+  if (mode === 'week' && !(run?.phase === 'day' && g?.week?.day === run.day)) return null;
   return g && g.v === 2 && !g.over && (mode !== 'daily' || g.date === dayKey()) ? g : null;
 }
 
@@ -46,6 +60,45 @@ function start(mode, again = false, relaxed = false) {
   }
 }
 
+// ── The Long Year ──────────────────────────────────────────────────────────
+
+function week() {
+  clear();
+  leaveGame();
+  if (run?.phase === 'night') return night([]);
+  if (!run || run.phase !== 'day') { run = newRun(freshSeed()); saveRun(); }
+  weekScreen(run, stats, !!resumable('week'), async (act) => {
+    if (act === 'play') return playDay();
+    if (act === 'charms') return book();
+    if (act === 'restart') {
+      const sure = await sheet({ title: 'Start the week again?', body: '<p>You’ll lose this week’s days and charms. Charms you’ve earned stay in your collection.</p>', actions: [{ label: 'Keep playing', value: '', kind: 'go ready' }, { label: 'Start again', value: 'yes', kind: 'plain' }] });
+      if (sure) { run = null; dropGame('week'); week(); }
+      return;
+    }
+    goHome();
+  });
+  scrollTo(0, 0);
+}
+
+function book() { charmScreen(stats, week); scrollTo(0, 0); }
+
+function playDay() {
+  let g = resumable('week');
+  const fresh = !g;
+  if (fresh) { g = dayGame(run); g.id = freshSeed(); }
+  keepGame(g);
+  play(g, fresh);
+}
+
+function night(earned) {
+  clear();
+  dayEnd(run, earned, (act, take, drop) => {
+    if (act === 'dawn' || act === 'keep') { dawn(run, take, drop); saveRun(); return week(); }
+    if (act === 'charms') return book();
+    act === 'again' ? week() : goHome();
+  });
+}
+
 /** Rush explains its clock first, so no time is lost reading. */
 async function chooseRush() {
   goHome();
@@ -55,7 +108,7 @@ async function chooseRush() {
 
 function play(g, rolling) {
   clear();
-  let outcome = null, before = null;
+  let outcome = null, before = null, charms = [];
   view = new GameView(app, g, {
     best: stats.modes[recordKey(g)]?.best ?? 0,
     onPause: () => pause(g),
@@ -66,13 +119,21 @@ function play(g, rolling) {
       // Recorded in the same tick as the last move, so it can neither be lost nor counted twice.
       before = unlocked(stats);
       outcome = record(stats, g);
+      charms = earnCharms();
+      if (g.mode === 'week') {
+        endDay(run, g, owned(stats));
+        const w = (stats.week ??= { runs: 0, wins: 0 });
+        if (run.phase !== 'night') { w.runs++; if (run.phase === 'won') w.wins++; }
+        saveRun();
+      }
       saveStats();
       dropGame(g.mode);
     },
     onOver: () => {
+      if (g.mode === 'week') return night(charms);
       clear();
       const fresh = DICE_SETS.filter((d) => unlocked(stats).includes(d.id) && !before.includes(d.id));
-      results(g, outcome, fresh, (to) => (to === 'again' ? start(g.mode, true, g.relaxed) : goHome()));
+      results(g, outcome, fresh, (to) => (to === 'again' ? start(g.mode, true, g.relaxed) : goHome()), charms);
     },
   });
   if (rolling) view.roll(g.dice);
@@ -81,10 +142,10 @@ function play(g, rolling) {
 async function pause(g) {
   const teaching = g.mode === 'tutorial';
   // A first daily attempt cannot be restarted: everyone gets one honest try.
-  const locked = g.mode === 'daily' && !stats.days[g.date];
+  const locked = (g.mode === 'daily' && !stats.days[g.date]) || g.mode === 'week';
   const pick = await sheet({
     title: 'Paused', cls: 'pause',
-    body: locked ? '<p>This is your one scored attempt at today’s challenge. It will wait for you if you leave.</p>' : teaching ? '' : g.mode === 'rush' ? '<p>The clock has stopped, and your cards are hidden until you carry on.</p>' : '<p>Your game is saved.</p>',
+    body: g.mode === 'week' ? '<p>Your week is saved.</p>' : locked ? '<p>This is your one scored attempt at today’s challenge. It will wait for you if you leave.</p>' : teaching ? '' : g.mode === 'rush' ? '<p>The clock has stopped, and your cards are hidden until you carry on.</p>' : '<p>Your game is saved.</p>',
     actions: [
       { label: 'Resume', value: '', kind: 'go ready' },
       ...(teaching || locked ? [] : [{ label: 'Start over', value: 'restart', kind: 'plain' }]),
@@ -103,7 +164,7 @@ async function pause(g) {
 /** Runs the tutorial, then moves on to whatever the player had asked for. */
 function teach(next) {
   clear();
-  const finish = (to) => { prefs.taught = true; savePrefs(); to ? start(to) : goHome(); };
+  const finish = (to) => { prefs.taught = true; savePrefs(); to === 'week' ? week() : to ? start(to) : goHome(); };
   view = new GameView(app, tutorialGame(), {
     best: 0,
     onPause: () => pause(view.g),
@@ -117,7 +178,7 @@ function teach(next) {
         const pick = await sheet({
           title: 'That’s the whole game', cls: 'pause',
           body: '<p>Ten rounds, one score. Spend big today or save for tomorrow. Complete cards in back-to-back rounds and your multiplier climbs to ×2.</p>',
-          actions: [{ label: { classic: 'Play Classic', daily: 'Play the Daily Challenge', endless: 'Play Endless', practice: 'Start practising', rush: 'Play Rush' }[to], value: 'go', kind: 'go ready' }, { label: 'Return Home', value: 'home', kind: 'plain' }],
+          actions: [{ label: { classic: 'Play Classic', daily: 'Play the Daily Challenge', endless: 'Play Endless', practice: 'Start practising', rush: 'Play Rush', week: 'Start the Long Year' }[to], value: 'go', kind: 'go ready' }, { label: 'Return Home', value: 'home', kind: 'plain' }],
         });
         finish(pick === 'go' ? to : null);
       },
@@ -127,13 +188,14 @@ function teach(next) {
 
 applyPrefs();
 const last = activeMode();
-if (last && resumable(last)) start(last);
+if (last === 'week' && resumable('week')) playDay();
+else if (last && resumable(last)) start(last);
 else goHome();
 
 // Coming back on a new day: today's date and challenge need redrawing.
 let shownDay = dayKey();
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && shownDay !== dayKey()) { shownDay = dayKey(); if (document.querySelector('.home')) home(go); }
+  if (!document.hidden && shownDay !== dayKey()) { shownDay = dayKey(); if (document.querySelector('.home')) home(go, run); }
 });
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && window.top === window.self) {

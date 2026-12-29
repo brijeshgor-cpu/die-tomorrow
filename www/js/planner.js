@@ -2,10 +2,10 @@
 // mode to suggest a move. They see exactly what a person sees: no peeking at rolls.
 
 import { BY_ID, POW7, encode } from './objectives.js';
-import { NEW, SAVE, multiplierFor, roundsLeft } from './engine.js';
+import { NEW, SAVE, CHARM, has, saveMax, multiplierFor, roundsLeft } from './engine.js';
 
 const DRAWS = 13;
-const BITS = Array.from({ length: 32 }, (_, n) => [0, 1, 2, 3, 4].filter((i) => n & (1 << i)).length);
+const BITS = Array.from({ length: 256 }, (_, n) => [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => n & (1 << i)).length);
 
 /**
  * chance(o)[code + m * 7^n]: probability of completing objective o from a partly
@@ -57,7 +57,7 @@ const SHARE = 1.5;
 export const STRATEGIES = {
   immediate: {
     label: 'Immediate scoring',
-    card: ({ o, count, done, mult }) => (done ? o.pts * mult : count * 0.5),
+    card: ({ pts, count, done, mult }) => (done ? pts * mult : count * 0.5),
   },
   highvalue: {
     label: 'High-value first',
@@ -75,8 +75,8 @@ export const STRATEGIES = {
   planner: {
     label: 'Forward planning',
     plan: true,
-    card: ({ o, left, after, done, mult, ahead }) =>
-      done ? o.pts * mult + 11 : o.pts * ahead * odds(o, after, (left - 1) * SHARE),
+    card: ({ o, pts, left, after, done, mult, ahead }) =>
+      done ? pts * mult + 11 : pts * ahead * odds(o, after, (left - 1) * SHARE),
     // Keeping a streak alive is worth more while there are rounds left to use it.
     scoring: (rounds) => Math.min(rounds - 1, 4) * 4,
   },
@@ -94,12 +94,17 @@ export function choose(g, strategy, rand = Math.random) {
   if (strategy === 'random') return chooseRandom(g, rand);
   const S = STRATEGIES[strategy];
   const state = {
-    cards: g.board.map((c) => ({ o: BY_ID[c.id], left: c.left, code: encode(c.slots) })),
+    // extra: points a card has gained from growing or from charms that pay by size
+    cards: g.board.map((c) => ({ o: BY_ID[c.id], left: c.left, code: encode(c.slots), extra: (c.grown ?? 0) + (has(g, 'change') && c.slots.length === 2 ? CHARM.change : 0) + (has(g, 'big') && c.slots.length === 5 ? CHARM.big : 0) })),
+    low: has(g, 'low'), owl: has(g, 'owl'), most: saveMax(g), grow: g.week?.grow ?? 0,
+    // The last round of a day still has a tomorrow, except on Sunday.
+    keep: g.week && g.week.day < 7 && roundsLeft(g) === 1 ? 6 : 0,
     dice: g.dice.map((d) => d.v), streak: g.streak, rounds: roundsLeft(g),
   };
   const options = solve(state, S, rand, S.plan ? LOOK.options : 1);
   const best = S.plan && state.rounds > 1 ? lookAhead(state, options, S, rand) : options[0];
   return {
+    v: best.v,
     moves: best.moves.map((m) => ({ die: g.dice[m.d], uid: g.board[m.k].uid, i: m.i })),
     waste: g.dice.filter((_, d) => best.use & ~best.mask & (1 << d)),
     save: g.dice.filter((_, d) => !(best.use & (1 << d))),
@@ -121,9 +126,9 @@ function lookAhead(state, options, S, rand) {
     for (const m of op.moves) codes[m.k] += state.dice[m.d] * POW7[m.i];
     const cards = [];
     state.cards.forEach((k, n) => {
-      if (!op.done.includes(n) && k.left > 1) cards.push({ o: k.o, left: k.left - 1, code: codes[n] });
+      if (!op.done.includes(n) && k.left > 1) cards.push({ o: k.o, left: k.left - 1, code: codes[n], extra: k.extra + state.grow });
     });
-    const next = { cards, streak: op.done.length ? state.streak + 1 : 0, rounds: state.rounds - 1 };
+    const next = { ...state, keep: 0, cards, streak: op.done.length ? state.streak + 1 : 0, rounds: state.rounds - 1 };
     let v = 0;
     for (const roll of rolls) v += solve({ ...next, dice: [...kept, ...roll] }, S, rand, 1)[0].v;
     v = v / rolls.length + op.now;
@@ -134,20 +139,23 @@ function lookAhead(state, options, S, rand) {
 
 /** Ranks complete rounds by value under a strategy, best first. */
 function solve(state, S, rand, keepTop) {
-  const { cards, dice, streak, rounds } = state;
+  const { cards, dice, streak, rounds, low, owl, most, keep } = state;
   const N = dice.length, FULL = 1 << N;
   const mult = multiplierFor(streak + 1);
   const ahead = (mult + multiplierFor(streak + 2)) / 2;
 
   // Best way to put each subset of dice on each card.
-  const fits = cards.map(({ o, left, code }) => {
+  const fits = cards.map(({ o, left, code, extra }) => {
     const value = new Float64Array(FULL).fill(-Infinity), path = Array(FULL), done = new Uint8Array(FULL);
     let empty = 0;
     for (let i = 0; i < o.n; i++) if (!(Math.floor(code / POW7[i]) % 7)) empty++;
-    const ctx = { o, left, after: 0, count: 0, done: false, mult, ahead };
+    const ctx = { o, pts: 0, left, after: 0, count: 0, done: false, mult, ahead };
     const visit = (from, after, mask, count, tail) => {
       const full = count === empty;
       ctx.after = after; ctx.count = count; ctx.done = full;
+      ctx.pts = o.pts + extra;
+      if (low) for (let i = 0; i < o.n; i++) { const d = Math.floor(after / POW7[i]) % 7; if (d === 1 || d === 2) ctx.pts += CHARM.low; }
+      if (owl && left === 1) ctx.pts += CHARM.owl;
       const v = S.card(ctx) + (count ? rand() * 1e-3 : 0);
       if (v > value[mask]) { value[mask] = v; path[mask] = tail; done[mask] = full ? 1 : 0; }
       if (full) return;
@@ -187,11 +195,11 @@ function solve(state, S, rand, keepTop) {
   const found = [];
   for (let use = 0; use < FULL; use++) {
     const kept = N - BITS[use];
-    if (kept > (S.most ?? SAVE) || kept < Math.min(S.least ?? 0, N)) continue;
+    if (kept > (S.most ?? most) || kept < Math.min(S.least ?? 0, N)) continue;
     for (let s = 0; s < FULL * 2; s++) {
       const cur = layer[s], mask = s >> 1;
       if (!cur || mask & ~use) continue;
-      const v = cur.v + (s & 1 ? bonus : 0) + rand() * 1e-3;
+      const v = cur.v + (s & 1 ? bonus : 0) + kept * keep + rand() * 1e-3;
       if (keepTop === 1) { if (!found[0] || v > found[0].v) found[0] = { v, mask, use, cur, scores: s & 1 }; } else found.push({ v, mask, use, cur, scores: s & 1 });
     }
   }

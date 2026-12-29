@@ -25,6 +25,12 @@ export const multiplierFor = (streak) => MULTIPLIERS[Math.min(Math.max(streak, 1
 
 const HAND = { at: 'hand' };
 
+// Charms only exist in the Long Year; every other mode has none.
+export const has = (g, charm) => !!g.charms?.includes(charm);
+/** How many dice Tomorrow holds. */
+export const saveMax = (g) => SAVE + (has(g, 'deep') ? 1 : 0);
+export const CHARM = { low: 5, change: 12, double: 35, big: 45, owl: 15 };
+
 // ── Dice and deck ──────────────────────────────────────────────────────────
 
 function rollFor(g, round, count) {
@@ -72,7 +78,7 @@ function draw(g) {
   }
   const [c] = g.deck.splice(i, 1);
   // Never promise rounds that do not exist (Endless can still earn more).
-  const life = g.mode === 'endless' ? c.life : Math.min(c.life, left);
+  const life = g.mode === 'endless' ? c.life : Math.min(c.life + (has(g, 'extra') ? 1 : 0), left);
   return { uid: g.nextUid++, id: c.id, life, left: life, slots: Array(cardOf(c).n).fill(0) };
 }
 
@@ -95,11 +101,12 @@ function fillBoard(g) {
 /**
  * @param {{mode: string, seed: string, date?: string, script?: object}} opts
  *   script fixes rolls and cards, and is used only by the tutorial.
+ *   week describes one day of the Long Year: { day, rounds, target, charms, carry, grow, fog }.
  */
-export function newGame({ mode, seed, date = null, script = null, relaxed = false }) {
+export function newGame({ mode, seed, date = null, script = null, relaxed = false, week = null }) {
   const g = {
     v: 2, mode, seed: String(seed), date, script,
-    round: 1, total: script?.total ?? ({ endless: ENDLESS.start, rush: ROUNDLESS }[mode] ?? ROUNDS),
+    round: 1, total: script?.total ?? week?.rounds ?? ({ endless: ENDLESS.start, rush: ROUNDLESS }[mode] ?? ROUNDS),
     score: 0, streak: 0, bestStreak: 0,
     completed: 0, expired: 0,
     placed: Array(6).fill(0), wasted: Array(6).fill(0),
@@ -110,9 +117,32 @@ export function newGame({ mode, seed, date = null, script = null, relaxed = fals
   };
   if (mode === 'rush') Object.assign(g, { relaxed, clock: RUSH.start * 1000 * (relaxed ? 2 : 1), lasted: 0 });
   g.deck = script ? script.cards.map((c) => ({ ...c })) : buildDeck(seed);
-  g.dice = rollFor(g, 1, FIRST).map((v, i) => ({ id: g.nextDie++, v, kept: false, spot: i, loc: HAND }));
+  if (week) {
+    const { charms, carry, ...rules } = week;
+    Object.assign(g, { charms: [...charms], week: rules, carry: [], streak: charms.includes('hot') ? 1 : 0 });
+  }
+  // A new day of the week starts like any other round: what was saved, plus three.
+  const old = week?.day > 1 ? week.carry : [], fresh = (week?.day > 1 ? NEW : FIRST) + (has(g, 'early') ? 1 : 0);
+  const from = week?.day > 1 ? saveMax(g) : 0;
+  g.dice = [
+    ...old.map((v, i) => ({ id: g.nextDie++, v, kept: true, spot: i, loc: HAND })),
+    ...rollFor(g, 1, fresh).map((v, i) => ({ id: g.nextDie++, v, kept: false, spot: from + i, loc: HAND })),
+  ];
   fillBoard(g);
+  if (has(g, 'sunrise')) sunrise(g);
   return g;
+}
+
+/** Half fills one of the bigger cards with dice that can still finish it. */
+function sunrise(g) {
+  const r = rng(`${g.seed}/sunrise`);
+  const c = [4, 5, 3].map((n) => g.board.find((x) => cardOf(x).n === n)).find(Boolean);
+  if (!c) return;
+  const { ways, n } = cardOf(c);
+  for (let i = 0; i < Math.floor(n / 2); i++) {
+    const fit = [1, 2, 3, 4, 5, 6].filter((v) => ways[encode(c.slots) + v * POW7[i]]);
+    c.slots[i] = fit[Math.floor(r() * fit.length)];
+  }
 }
 
 // ── Reading a round ────────────────────────────────────────────────────────
@@ -123,7 +153,7 @@ export const isUsed = (d) => d.loc.at === 'slot' || d.loc.at === 'waste';
 export const savedCount = (g) => g.dice.filter((d) => d.loc.at === 'save').length;
 export const handCount = (g) => g.dice.filter((d) => d.loc.at === 'hand').length;
 /** Dice that must still be played or discarded because Tomorrow cannot hold them. */
-export const mustUse = (g) => Math.max(0, handCount(g) - (SAVE - savedCount(g)));
+export const mustUse = (g) => Math.max(0, handCount(g) - (saveMax(g) - savedCount(g)));
 
 /** True when a card needs more dice than its remaining rounds can supply. */
 export const outOfReach = (g, c) => c.slots.filter((v) => !v).length > g.dice.length + NEW * (c.left - 1);
@@ -151,7 +181,7 @@ export function refusal(g, dieId, loc) {
   if (loc.at === 'hand') return null;
 
   if (loc.at === 'save') {
-    if (!(loc.i >= 0 && loc.i < SAVE)) return 'no-slot';
+    if (!(loc.i >= 0 && loc.i < saveMax(g))) return 'no-slot';
     return null;                       // an occupied space swaps
   }
   if (loc.at === 'waste') return null;
@@ -198,19 +228,30 @@ export function legalSlots(g, dieId) {
   return out;
 }
 
-export const canConfirm = (g) => !g.over && handCount(g) === 0 && savedCount(g) <= SAVE;
+export const canConfirm = (g) => !g.over && handCount(g) === 0 && savedCount(g) <= saveMax(g);
+
+/** What a card pays, before the multiplier, if it is finished with these dice. */
+export function worth(g, c, slots = slotsNow(g, c)) {
+  const { pts, n } = cardOf(c);
+  let p = pts + (c.grown ?? 0);
+  if (n === 2 && has(g, 'change')) p += CHARM.change;
+  if (n === 5 && has(g, 'big')) p += CHARM.big;
+  if (has(g, 'low')) p += CHARM.low * slots.filter((v) => v === 1 || v === 2).length;
+  return has(g, 'owl') && c.left === 1 ? p + CHARM.owl : p;
+}
+const together = (g, n) => (n > 1 && has(g, 'double') ? CHARM.double : 0);
 
 /** Points this round would score if it were confirmed as it stands. */
 export function pending(g) {
   const cards = g.board.filter((c) => isFilled(g, c));
-  const base = cards.reduce((t, c) => t + BY_ID[c.id].pts, 0);
+  const base = cards.reduce((t, c) => t + worth(g, c), 0) + together(g, cards.length);
   const mult = multiplierFor(g.streak + 1);
   return { cards, base, mult, points: Math.round(base * mult) };
 }
 
 // ── Moves within a round ───────────────────────────────────────────────────
 
-const snapshot = (g) => g.dice.map((d) => ({ id: d.id, loc: d.loc }));
+const snapshot = (g) => g.dice.map((d) => ({ id: d.id, loc: d.loc, v: d.v }));
 
 /** Moves a die. Returns null on success or the reason it was refused. */
 export function move(g, dieId, loc) {
@@ -234,12 +275,28 @@ export function move(g, dieId, loc) {
   return null;
 }
 
+/** Second Thoughts: a saved die in hand may be turned one up or down from how it was saved. */
+export function canTurn(g, id, by) {
+  const d = dieById(g, id);
+  if (!d?.kept || d.loc.at !== 'hand' || !has(g, 'second') || g.over) return false;
+  const v = d.v + by;
+  return v >= 1 && v <= 6 && Math.abs(v - (d.base ?? d.v)) <= 1;
+}
+export function turn(g, id, by) {
+  if (!canTurn(g, id, by)) return false;
+  g.undo.push(snapshot(g));
+  const d = dieById(g, id);
+  d.base ??= d.v;
+  d.v += by;
+  return true;
+}
+
 /** Sends whatever is left in hand to Tomorrow, if it fits. */
 export function saveRest(g) {
   const hand = g.dice.filter((d) => d.loc.at === 'hand');
   if (!hand.length || mustUse(g)) return false;
   for (const d of hand) {
-    const i = [0, 1].find((n) => !dieAt(g, { at: 'save', i: n }));
+    const i = [0, 1, 2].find((n) => !dieAt(g, { at: 'save', i: n }));
     d.loc = { at: 'save', i };
   }
   return true;
@@ -248,7 +305,7 @@ export function saveRest(g) {
 export function undo(g) {
   const last = g.undo.pop();
   if (!last) return false;
-  for (const { id, loc } of last) dieById(g, id).loc = loc;
+  for (const { id, loc, v } of last) Object.assign(dieById(g, id), { loc, v: v ?? dieById(g, id).v });
   return true;
 }
 
@@ -260,7 +317,7 @@ export function undo(g) {
  */
 export function confirm(g) {
   if (!canConfirm(g)) return null;
-  const ev = { round: g.round, scored: [], expired: [], added: [], base: 0, mult: 1, points: 0, extra: 0, time: 0, over: false };
+  const ev = { round: g.round, scored: [], expired: [], added: [], base: 0, mult: 1, points: 0, extra: 0, time: 0, net: false, over: false };
 
   for (const d of g.dice) {
     if (d.loc.at === 'slot') {
@@ -272,16 +329,21 @@ export function confirm(g) {
   for (let i = 0; i < BOARD; i++) {
     const c = g.board[i];
     if (c.slots.every(Boolean)) {
-      ev.scored.push({ uid: c.uid, id: c.id, pts: BY_ID[c.id].pts });
-      ev.base += BY_ID[c.id].pts;
+      const pts = worth(g, c, c.slots);
+      ev.scored.push({ uid: c.uid, id: c.id, pts });
+      ev.base += pts;
+      if (c.slots.length === 5) g.fives = (g.fives ?? 0) + 1;
       g.board[i] = null;
     } else if (--c.left <= 0) {
       ev.expired.push({ uid: c.uid, id: c.id });
       g.board[i] = null;
-    }
+    } else if (g.week?.grow) c.grown = (c.grown ?? 0) + g.week.grow;
   }
+  ev.base += together(g, ev.scored.length);
 
-  g.streak = ev.scored.length ? g.streak + 1 : 0;
+  // Safety Net forgives one empty round a day.
+  if (!ev.scored.length && g.streak && has(g, 'net') && !g.netUsed) ev.net = g.netUsed = true;
+  else g.streak = ev.scored.length ? g.streak + 1 : 0;
   g.bestStreak = Math.max(g.bestStreak, g.streak);
   if (ev.scored.length) ev.mult = multiplierFor(g.streak);
   ev.points = Math.round(ev.base * ev.mult);
@@ -300,6 +362,7 @@ export function confirm(g) {
     // Anything still open ran out of tomorrows.
     for (const c of g.board) if (c) { ev.expired.push({ uid: c.uid, id: c.id }); g.expired++; }
     g.board = g.board.map(() => null);
+    if (g.week) g.carry = kept.map((d) => d.v);
     g.dice = [];
     g.deck = [];
     ev.over = g.over = true;
@@ -309,8 +372,8 @@ export function confirm(g) {
   g.round++;
   // Three new dice whatever was saved: spending all five leaves three tomorrow.
   g.dice = [
-    ...kept.map((d, i) => ({ ...d, kept: true, spot: i, loc: HAND })),
-    ...rollFor(g, g.round, NEW).map((v, i) => ({ id: g.nextDie++, v, kept: false, spot: SAVE + i, loc: HAND })),
+    ...kept.map((d, i) => ({ id: d.id, v: d.v, kept: true, spot: i, loc: HAND })),
+    ...rollFor(g, g.round, NEW).map((v, i) => ({ id: g.nextDie++, v, kept: false, spot: saveMax(g) + i, loc: HAND })),
   ];
   ev.added = fillBoard(g);
   return ev;

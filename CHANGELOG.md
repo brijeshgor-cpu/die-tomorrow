@@ -1,5 +1,12 @@
 # Version history
 
+## 3.0 – The Long Year
+
+29 December 2026
+
+- Spring, week 1: seven days with a target to beat, and dice that carry over from night to morning.
+- 12 charms that bend the rules. Six are ready, and six are earned in any mode.
+
 ## 2.10 – Restless dice
 
 29 December 2026
