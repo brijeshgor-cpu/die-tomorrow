@@ -2,7 +2,7 @@
 // (private browsing, embedded frames), so the game still plays.
 
 const memory = {};
-const PREFIX = 'die-tomorrow.';
+const PREFIX = 'die-tomorrow.';   // the game's first name; changing it would lose everyone's scores
 
 export function load(key, fallback) {
   try {

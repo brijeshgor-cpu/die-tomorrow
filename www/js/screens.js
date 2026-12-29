@@ -73,7 +73,7 @@ export function shareText(g) {
   const row = g.history.map((h) => (h.done > 1 ? '🟢' : h.done ? '🟩' : '⬜')).join('');
   const name = g.mode === 'daily' ? `Daily ${niceDate(fromKey(g.date), { day: 'numeric', month: 'short', year: 'numeric' })}` : { classic: 'Classic', endless: 'Endless', practice: 'Practice' }[g.mode];
   const top = Math.max(1, ...g.history.map((h) => h.mult));
-  return `Die Tomorrow, ${name}\n${g.score} points, ${plural(g.completed, 'objective')}, best multiplier ${times(top)}\n${g.mode === 'endless' ? plural(g.history.length, 'round') : row}`;
+  return `Dicety, ${name}\n${g.score} points, ${plural(g.completed, 'objective')}, best multiplier ${times(top)}\n${g.mode === 'endless' ? plural(g.history.length, 'round') : row}`;
 }
 
 export function results(g, rec, fresh, go) {

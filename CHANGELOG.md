@@ -1,5 +1,11 @@
 # Version history
 
+## 2.6 – A new name
+
+29 December 2026
+
+- Die Tomorrow is now Dicety. The rules, your scores and your dice are unchanged.
+
 ## 2.5 – Illustrated guide
 
 28 December 2026

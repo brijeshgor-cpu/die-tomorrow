@@ -94,9 +94,9 @@ export const ICON = {
   lock: icon('<rect x="6" y="11" width="12" height="8" rx="2"/><path d="M9 11V8a3 3 0 016 0v3"/>'),
 };
 
-// The i in Die is a pip sitting above its stem, like a sun over a horizon.
+// The i in Dicety is a pip sitting above its stem, like a sun over a horizon.
 export const wordmark = (tag = 'p', cls = '') =>
-  `<${tag} class="mark ${cls}" aria-label="Die Tomorrow"><span aria-hidden="true">D<i>ı</i>e</span> <span aria-hidden="true">Tomorrow</span></${tag}>`;
+  `<${tag} class="mark ${cls}" aria-label="Dicety"><span aria-hidden="true">D<i>ı</i>cety</span></${tag}>`;
 
 export const niceDate = (d, opts = { day: 'numeric', month: 'short' }) => d.toLocaleDateString('en-GB', opts);
 export const times = (m) => `×${m}`;

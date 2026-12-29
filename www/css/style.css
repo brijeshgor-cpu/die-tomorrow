@@ -52,11 +52,11 @@ button:disabled { cursor: default; }
 .icon.ring { border: 1px solid var(--line); background: var(--card); }
 .icon:disabled { opacity: .35; }
 .link { min-height: 44px; padding: 0 10px; font-weight: 600; color: var(--second); }
-.mark { font-family: var(--display); font-weight: 700; letter-spacing: -.025em; line-height: .88; font-size: clamp(56px, 17vw, 84px); }
+.mark { font-family: var(--display); font-weight: 700; letter-spacing: -.025em; line-height: .88; font-size: clamp(84px, 27vw, 132px); }
 .mark > span { display: block; }
 .mark i { font-style: normal; position: relative; }
 .mark i::after { content: ''; position: absolute; left: 50%; top: .07em; width: .2em; height: .2em; margin-left: -.095em; border-radius: 50%; background: var(--sun); }
-.mark.small { font-size: 18px; letter-spacing: -.03em; line-height: 1; }
+.mark.small { font-size: 21px; letter-spacing: -.03em; line-height: 1; }
 .mark.small > span { display: inline; }
 .mark.small i::after { background: currentColor; }
 
@@ -365,7 +365,7 @@ nav button { display: grid; justify-items: center; gap: 2px; padding: 8px 10px; 
 
 /* ── Reduced motion ─────────────────────────────────────── */
 .still *, .still *::before, .still *::after, .still ::backdrop { animation: none !important; transition: none !important; }
-@media (max-height: 640px) { .mark:not(.small) { font-size: 50px; } .tag { margin-top: 10px; font-size: 16px; } .hero { height: 104px; padding-top: 8px; --h: 62px; } .hero .h1 { display: none; } .ground { padding-top: 16px; } .ground .btn { min-height: 54px; margin-bottom: 8px; } }
+@media (max-height: 640px) { .mark:not(.small) { font-size: 76px; } .tag { margin-top: 10px; font-size: 16px; } .hero { height: 104px; padding-top: 8px; --h: 62px; } .hero .h1 { display: none; } .ground { padding-top: 16px; } .ground .btn { min-height: 54px; margin-bottom: 8px; } }
 @media (max-width: 385px) { .wide.n5 { column-gap: 6px; padding-inline: 9px; } .wide.n5 h2 { font-size: 13.5px; } .wide.n5 .c-top { gap: 3px; } .wide.n5 .slots { gap: 2px; } }
 @media (max-width: 350px) { .wide.n5 { --s: 21px; } }
 

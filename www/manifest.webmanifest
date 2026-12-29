@@ -1,6 +1,6 @@
 {
-  "name": "Die Tomorrow",
-  "short_name": "Die Tomorrow",
+  "name": "Dicety",
+  "short_name": "Dicety",
   "description": "Play today. Plan tomorrow. A dice strategy game.",
   "start_url": "./index.html",
   "scope": "./",

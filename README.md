@@ -1,4 +1,6 @@
-# Die Tomorrow
+# Dicety
+
+*Formerly Die Tomorrow. The repository, web address and storage keys keep the old name so links and saved scores still work.*
 
 Play today. Plan tomorrow. A dice strategy game in plain HTML, CSS, SVG and JavaScript, with no build step and no dependencies.
 
