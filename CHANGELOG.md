@@ -1,5 +1,11 @@
 # Version history
 
+## 2.10 – Restless dice
+
+29 December 2026
+
+- The dice on the home screen jiggle and flip by themselves, and the sun glows.
+
 ## 2.9 – A freer tutorial
 
 29 December 2026

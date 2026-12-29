@@ -274,6 +274,7 @@ button:disabled { cursor: default; }
 .home .mark i::after { background: #F2764F; } :root[data-mode=dark] .home .mark i::after { background: var(--sun); }
 .tag { margin-top: 14px; font: 500 19px/1.3 var(--display); }
 .bigsun { position: absolute !important; right: calc(var(--edge-pad) - 40px); bottom: 34px; width: clamp(150px, 27vh, 250px); aspect-ratio: 1; border-radius: 50%; background: var(--sun); box-shadow: 0 0 0 22px color-mix(in srgb, var(--sun) 32%, transparent), 0 0 0 46px color-mix(in srgb, var(--sun) 16%, transparent); }
+@keyframes glow { to { box-shadow: 0 0 0 28px color-mix(in srgb, var(--sun) 32%, transparent), 0 0 0 58px color-mix(in srgb, var(--sun) 16%, transparent); } } .bigsun { animation: glow 3.6s ease-in-out infinite alternate; }
 .cloud { position: absolute !important; width: 96px; fill: #fff; overflow: visible; opacity: .9; animation: drift 14s ease-in-out infinite alternate; } :root[data-mode=dark] .cloud { opacity: .13; }
 .c1 { right: calc(var(--edge-pad) - 6px); top: 34px; } .c2 { left: calc(var(--edge-pad) - 60px); top: 47%; width: 70px; animation-duration: 19s; }
 @keyframes drift { to { transform: translateX(26px); } }

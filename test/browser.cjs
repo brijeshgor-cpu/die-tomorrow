@@ -220,7 +220,7 @@ const errors = [];
       await p.tap('[data-go=settings]'); await p.locator('[data-history]').scrollIntoViewIfNeeded(); await shot(p, 'settings2');
       assert(await p.locator('.about img').evaluate((i) => i.complete && i.naturalWidth > 0), 'icon loads');
       await p.tap('[data-history]'); await p.waitForTimeout(200); await shot(p, 'history');
-      assert.equal(await p.locator('.history section').count(), 12);
+      assert.equal(await p.locator('.history section').count(), 13);
       await p.locator('.history [data-close]').tap(); await p.waitForSelector('.history', { state: 'detached' });
       assert.equal(await p.locator('dialog').count(), 1, 'returns to Settings');
     }),

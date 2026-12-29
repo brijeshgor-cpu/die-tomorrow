@@ -1,5 +1,7 @@
 // Version history, newest first. Shown in Settings; CHANGELOG.md is written from it by `npm run changelog`.
 export const HISTORY = [
+  { v: '2.10', date: '2026-12-29', name: 'Restless dice', notes: [
+    'The dice on the home screen jiggle and flip by themselves, and the sun glows.'] },
   { v: '2.9', date: '2026-12-29', name: 'A freer tutorial', notes: [
     'Every move from the real game works in the tutorial, including undo and Waste.',
     'Its advice now follows what you do.'] },

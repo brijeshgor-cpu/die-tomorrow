@@ -57,7 +57,7 @@ test('version history, changelog and package agree', async () => {
   const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
   assert.equal(read('CHANGELOG.md'), changelog(), 'run npm run changelog');
   assert.equal(JSON.parse(read('package.json')).version, `${VERSION}.0`);
-  const n = HISTORY.map((r) => Number(r.v));
+  const n = HISTORY.map((r) => r.v.split(".").reduce((a, n) => a * 1000 + Number(n), 0));
   assert.deepEqual(n, [...n].sort((a, b) => b - a), 'newest first');
 });
 

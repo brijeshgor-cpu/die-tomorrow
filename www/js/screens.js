@@ -53,12 +53,36 @@ export function home(go) {
     </section>`;
   $('.home').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
   // The dice on the home screen are there to be poked.
-  $$('.hero span').forEach((n) => n.addEventListener('pointerdown', () => {
-    n.innerHTML = face(1 + Math.floor(Math.random() * 6));
-    sound.place();
-    animate(n, [{ transform: 'none' }, { transform: 'translateY(-46%) rotate(170deg) scale(1.08)', offset: 0.45 }, { transform: 'translateY(0) rotate(360deg) scale(1.08, .9)', offset: 0.85 }, { transform: 'rotate(360deg)' }], { duration: 620, easing: 'cubic-bezier(.3,.6,.4,1)' });
-  }));
+  $$('.hero span').forEach((n) => n.addEventListener('pointerdown', () => { sound.place(); tumble(n); }));
+  fidget($('.hero'));
   $$('.rise').forEach((n, i) => animate(n, [{ transform: 'translateY(60%)' }, { transform: 'none' }], { duration: 900, delay: 150 + i * 120, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+}
+
+/** One die flips over and lands on a new face. */
+function tumble(n) {
+  n.innerHTML = face(1 + Math.floor(Math.random() * 6));
+  n.busy = animate(n, [{ transform: 'none' }, { transform: 'translateY(-46%) rotate(170deg) scale(1.08)', offset: 0.45 }, { transform: 'translateY(0) rotate(360deg) scale(1.08, .9)', offset: 0.85 }, { transform: 'rotate(360deg)' }], { duration: 620, easing: 'cubic-bezier(.3,.6,.4,1)' });
+}
+
+function jiggle(n, delay = 0) {
+  n.busy = animate(n, [{ transform: 'none' }, { transform: 'translateY(-7%) rotate(-9deg)' }, { transform: 'translateY(0) rotate(8deg) scale(1.03, .97)' }, { transform: 'translateY(-4%) rotate(-5deg)' }, { transform: 'rotate(3deg)' }, { transform: 'none' }], { duration: 640, delay, easing: 'ease-in-out' });
+}
+
+/** Restless dice: every second or so one jiggles; now and then one flips, or they all shiver. */
+function fidget(hero) {
+  const dice = $$('span', hero);
+  let turn = 0;
+  const next = () => {
+    if (!hero.isConnected) return;
+    if (!document.hidden && !still() && !document.querySelector('dialog[open]')) {
+      const free = dice.filter((n) => n.busy?.playState !== 'running'), n = free[Math.floor(Math.random() * free.length)];
+      turn++;
+      if (turn % 7 === 0) free.forEach((d, i) => jiggle(d, i * 70));
+      else if (n) turn % 4 === 0 ? tumble(n) : jiggle(n);
+    }
+    setTimeout(next, 900 + Math.random() * 900);
+  };
+  setTimeout(next, 1300);
 }
 
 // ── Results ────────────────────────────────────────────────────────────────
