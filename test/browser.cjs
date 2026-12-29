@@ -145,6 +145,44 @@ const errors = [];
       await p.locator('.card', { hasText: 'Checkerboard' }).tap(); await p.waitForTimeout(200); await shot(p, 'rules2');
     }),
 
+    run('rush', async () => {
+      const p = await open(390, 745, { taught: true });
+      await p.tap('[data-go=rush]'); await settle(p); await shot(p, 'rush-intro');
+      await p.tap('[data-close=normal]'); await p.waitForTimeout(1300);
+      assert.equal((await active(p)).relaxed, false);
+      for (let i = 0; i < 3; i++) await round(p);
+      await p.waitForTimeout(700); await shot(p, 'rush');
+      // Pausing stops the clock and hides the board.
+      const time = () => p.textContent('.clock');
+      await p.tap('[data-act=pause]'); await p.waitForTimeout(150);
+      const held = await time(); await p.waitForTimeout(1600); await shot(p, 'rush-pause');
+      assert.equal(await time(), held);
+      assert.equal(await p.locator('.board').isVisible(), false);
+      assert.equal(await p.locator('.die').first().isVisible(), false);
+      await p.tap('[data-close=""].btn'); await p.waitForTimeout(1300);
+      assert.notEqual(await time(), held, 'runs again');
+      assert.equal(await p.locator('.board').isVisible(), true);
+      // Reading a card stops it too, and closing the app comes back paused.
+      await p.locator('.card .name').first().tap(); await p.waitForTimeout(200);
+      assert.equal(await p.locator('.board').isVisible(), false);
+      await p.tap('dialog .go'); await p.waitForTimeout(100);
+      await p.reload(); await p.waitForTimeout(300);
+      assert.equal(await p.locator('dialog.pause').count(), 1);
+      // Sunset with a filled card on the board.
+      await p.goto(URL_ + 'manifest.webmanifest');       // off the page first: leaving saves the real clock
+      await p.evaluate(() => { const k = 'die-tomorrow.games', s = JSON.parse(localStorage[k]); s.by.rush.clock = 2500; localStorage[k] = JSON.stringify(s); });
+      await p.goto(URL_); await p.waitForTimeout(300);
+      await p.tap('[data-close=""].btn'); await p.waitForTimeout(900); await shot(p, 'rush-low');
+      await p.waitForSelector('.results', { timeout: 9000 }); await p.waitForTimeout(700); await shot(p, 'rush-results');
+      const s = await store(p, 'stats');
+      assert.equal(s.modes.rush.games, 1);
+      assert.equal(Number(await p.textContent('.final')), s.modes.rush.best);
+      await p.tap('[data-go=again]'); await p.waitForTimeout(900);
+      assert.equal((await active(p)).round, 1);
+      await p.tap('[data-act=pause]'); await p.tap('[data-close=home]'); await settle(p); await shot(p, 'rush-home');
+      await p.tap('[data-go=stats]'); await p.tap('[data-mode=rush]'); await p.waitForTimeout(200); await shot(p, 'rush-stats');
+    }),
+
     run('guide', async () => {
       const p = await open(390, 745, { taught: true, motion: 'off' });
       await p.tap('[data-go=help]'); await p.waitForTimeout(200); await shot(p, 'help-link');
@@ -161,7 +199,7 @@ const errors = [];
       await p.tap('[data-go=settings]'); await p.locator('[data-history]').scrollIntoViewIfNeeded(); await shot(p, 'settings2');
       assert(await p.locator('.about img').evaluate((i) => i.complete && i.naturalWidth > 0), 'icon loads');
       await p.tap('[data-history]'); await p.waitForTimeout(200); await shot(p, 'history');
-      assert.equal(await p.locator('.history section').count(), 9);
+      assert.equal(await p.locator('.history section').count(), 10);
       await p.locator('.history [data-close]').tap(); await p.waitForSelector('.history', { state: 'detached' });
       assert.equal(await p.locator('dialog').count(), 1, 'returns to Settings');
     }),

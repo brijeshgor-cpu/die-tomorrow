@@ -99,5 +99,6 @@ export const wordmark = (tag = 'p', cls = '') =>
   `<${tag} class="mark ${cls}" aria-label="Dicety"><span aria-hidden="true">D<i>ı</i>cety</span></${tag}>`;
 
 export const niceDate = (d, opts = { day: 'numeric', month: 'short' }) => d.toLocaleDateString('en-GB', opts);
+export const clock = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 export const times = (m) => `×${m}`;
 export const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;

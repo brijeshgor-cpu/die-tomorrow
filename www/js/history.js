@@ -1,5 +1,8 @@
 // Version history, newest first. Shown in Settings; CHANGELOG.md is written from it by `npm run changelog`.
 export const HISTORY = [
+  { v: '2.7', date: '2026-12-29', name: 'Rush', notes: [
+    'A new mode: score all you can before the sun sets. Finished cards buy more time.',
+    'A relaxed clock with twice the time, and its own best score.'] },
   { v: '2.6', date: '2026-12-29', name: 'A new name', notes: [
     'Die Tomorrow is now Dicety. The rules, your scores and your dice are unchanged.'] },
   { v: '2.5', date: '2026-12-28', name: 'Illustrated guide', notes: [

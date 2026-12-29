@@ -60,3 +60,11 @@ test('version history, changelog and package agree', async () => {
   const n = HISTORY.map((r) => Number(r.v));
   assert.deepEqual(n, [...n].sort((a, b) => b - a), 'newest first');
 });
+
+test('relaxed rush keeps its own best', () => {
+  const s = emptyStats();
+  record(s, over({ mode: 'rush', score: 200 }));
+  assert.equal(record(s, over({ mode: 'rush', relaxed: true, score: 500 })).previousBest, 0);
+  assert.equal(s.modes.rush.best, 200);
+  assert.equal(s.modes.relaxed.best, 500);
+});

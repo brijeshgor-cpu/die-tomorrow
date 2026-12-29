@@ -9,6 +9,7 @@ Play today. Plan tomorrow. A dice strategy game in plain HTML, CSS, SVG and Java
     npm start            # serve www/ (ES modules need a server, not a double-clicked file)
     npm test             # rules, daily determinism, records
     npm run simulate     # 10,000 games per strategy; add "-- 10000 --mode endless" for Endless
+    node sim/rush.js     # how long Rush lasts at different thinking speeds
     node test/browser.cjs http://localhost:3000/   # full playthroughs (needs Playwright)
 
 | Path | Role |

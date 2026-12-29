@@ -13,6 +13,14 @@ export const MULTIPLIERS = [1, 1.25, 1.5, 2];
 
 export const ENDLESS = { start: 8, bank: 8, first: 30, step: 3 };
 
+/**
+ * Rush: no round limit, but a clock. Finished cards buy time, by size, and the
+ * clock runs faster every few rounds so that every game ends. Relaxed doubles
+ * both the starting time and what cards buy.
+ */
+export const RUSH = { start: 90, card: { 2: 4, 3: 7, 4: 11, 5: 16 }, heat: 5, every: 5, faster: 0.15 };
+const ROUNDLESS = 9999;
+
 export const multiplierFor = (streak) => MULTIPLIERS[Math.min(Math.max(streak, 1), 4) - 1];
 
 const HAND = { at: 'hand' };
@@ -88,10 +96,10 @@ function fillBoard(g) {
  * @param {{mode: string, seed: string, date?: string, script?: object}} opts
  *   script fixes rolls and cards, and is used only by the tutorial.
  */
-export function newGame({ mode, seed, date = null, script = null }) {
+export function newGame({ mode, seed, date = null, script = null, relaxed = false }) {
   const g = {
     v: 2, mode, seed: String(seed), date, script,
-    round: 1, total: script?.total ?? (mode === 'endless' ? ENDLESS.start : ROUNDS),
+    round: 1, total: script?.total ?? ({ endless: ENDLESS.start, rush: ROUNDLESS }[mode] ?? ROUNDS),
     score: 0, streak: 0, bestStreak: 0,
     completed: 0, expired: 0,
     placed: Array(6).fill(0), wasted: Array(6).fill(0),
@@ -100,6 +108,7 @@ export function newGame({ mode, seed, date = null, script = null }) {
     dice: [], undo: [], over: false,
     meter: 0, goal: ENDLESS.first,
   };
+  if (mode === 'rush') Object.assign(g, { relaxed, clock: RUSH.start * 1000 * (relaxed ? 2 : 1), lasted: 0 });
   g.deck = script ? script.cards.map((c) => ({ ...c })) : buildDeck(seed);
   g.dice = rollFor(g, 1, FIRST).map((v, i) => ({ id: g.nextDie++, v, kept: false, spot: i, loc: HAND }));
   fillBoard(g);
@@ -251,7 +260,7 @@ export function undo(g) {
  */
 export function confirm(g) {
   if (!canConfirm(g)) return null;
-  const ev = { round: g.round, scored: [], expired: [], added: [], base: 0, mult: 1, points: 0, extra: 0, over: false };
+  const ev = { round: g.round, scored: [], expired: [], added: [], base: 0, mult: 1, points: 0, extra: 0, time: 0, over: false };
 
   for (const d of g.dice) {
     if (d.loc.at === 'slot') {
@@ -282,6 +291,7 @@ export function confirm(g) {
   g.history.push({ base: ev.base, mult: ev.mult, points: ev.points, done: ev.scored.length });
 
   if (g.mode === 'endless') ev.extra = earnRounds(g, ev.base);
+  if (g.mode === 'rush' && g.clock > 0) g.clock += (ev.time = timeFor(g, ev.scored)) * 1000;
 
   const kept = g.dice.filter((d) => d.loc.at === 'save').sort((a, b) => a.loc.i - b.loc.i);
   g.undo = [];
@@ -303,6 +313,38 @@ export function confirm(g) {
     ...rollFor(g, g.round, NEW).map((v, i) => ({ id: g.nextDie++, v, kept: false, spot: SAVE + i, loc: HAND })),
   ];
   ev.added = fillBoard(g);
+  return ev;
+}
+
+// ── Rush ───────────────────────────────────────────────────────────────────
+
+/** Seconds earned by the cards finished in one round. */
+function timeFor(g, scored) {
+  const cards = scored.reduce((t, s) => t + RUSH.card[BY_ID[s.id].n], 0);
+  return (cards + (g.streak === MULTIPLIERS.length ? RUSH.heat : 0)) * (g.relaxed ? 2 : 1);
+}
+
+/** How fast the clock runs: 1 is real time. */
+export const pace = (g) => 1 + RUSH.faster * Math.floor((g.round - 1) / RUSH.every);
+
+/** Runs the clock for some real milliseconds of thinking. Returns true once it is empty. */
+export function tick(g, ms) {
+  if (g.over) return false;
+  g.lasted += ms;
+  g.clock = Math.max(0, g.clock - ms * pace(g));
+  return g.clock === 0;
+}
+
+/**
+ * Sunset. Cards already filled still score; the rest of the round is lost.
+ * An unfinished round that scored nothing is left out of the history.
+ */
+export function timeUp(g) {
+  g.clock = 0;
+  g.total = g.round;
+  for (const d of g.dice) if (d.loc.at === 'hand') d.loc = { at: 'waste' };
+  const ev = confirm(g);
+  if (ev && !ev.scored.length && g.history.length > 1) g.history.pop();
   return ev;
 }
 

@@ -1,5 +1,12 @@
 # Version history
 
+## 2.7 – Rush
+
+29 December 2026
+
+- A new mode: score all you can before the sun sets. Finished cards buy more time.
+- A relaxed clock with twice the time, and its own best score.
+
 ## 2.6 – A new name
 
 29 December 2026

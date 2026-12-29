@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, move, confirm, canConfirm, undo, saveRest, refusal, legalSlots, savedCount, mustUse, accepts, finishableNow, buildDeck, multiplierFor, slotsNow, pending, cardByUid, ENDLESS } from '../www/js/engine.js';
+import { newGame, move, confirm, canConfirm, undo, saveRest, refusal, legalSlots, savedCount, mustUse, accepts, finishableNow, buildDeck, multiplierFor, slotsNow, pending, cardByUid, ENDLESS, RUSH, tick, timeUp, pace } from '../www/js/engine.js';
 import { OBJECTIVES, BY_ID, encode, POW7 } from '../www/js/objectives.js';
 import { DETAILS } from '../www/js/details.js';
 import { choose } from '../www/js/planner.js';
@@ -284,4 +284,43 @@ test('no card appears twice in a game, and no two on a board want the same total
       confirm(g);
     }
   }
+});
+
+const rush = (rolls, relaxed = false) => newGame({ mode: 'rush', seed: 't', relaxed, script: { ...script(rolls, [...five, ...more]), total: 9999 } });
+
+test('rush: cards buy time by size, relaxed doubles it', () => {
+  for (const relaxed of [false, true]) {
+    const g = rush([[3, 4, 1, 1, 1]], relaxed), k = relaxed ? 2 : 1;
+    assert.equal(g.clock, RUSH.start * 1000 * k);
+    assert.equal(tick(g, 10000), false);
+    put(g, 3, 'lucky', 0); put(g, 4, 'lucky', 1); put(g, 1, 'waste');
+    assert(saveRest(g));
+    const ev = confirm(g);
+    assert.equal(ev.time, RUSH.card[2] * k);
+    assert.equal(g.clock, (RUSH.start * k - 10 + RUSH.card[2] * k) * 1000);
+    assert.equal(g.over, false);
+  }
+});
+
+test('rush: the clock quickens every five rounds', () => {
+  const g = rush([[1, 1, 1, 1, 1]]);
+  for (const [round, want] of [[1, 1], [5, 1], [6, 1.15], [11, 1.3]]) { g.round = round; assert.equal(pace(g).toFixed(2), want.toFixed(2)); }
+});
+
+test('rush: at sunset filled cards score and buy no time, and a blank round is dropped', () => {
+  const g = rush([[3, 4, 1, 1, 1]]);
+  put(g, 3, 'lucky', 0); put(g, 4, 'lucky', 1);
+  assert.equal(tick(g, 1e6), true);
+  const ev = timeUp(g);
+  assert.equal(g.over && ev.over, true);
+  assert.equal(g.score, BY_ID.lucky.pts);
+  assert.equal(ev.time, 0);
+  assert.equal(g.clock, 0);
+  assert.equal(tick(g, 1000), false, 'nothing runs after the end');
+
+  const h = rush([[3, 4, 1, 1, 1]]);
+  put(h, 3, 'lucky', 0); put(h, 4, 'lucky', 1); put(h, 1, 'waste'); saveRest(h); confirm(h);
+  timeUp(h);
+  assert.equal(h.history.length, 1);
+  assert.equal(h.score, BY_ID.lucky.pts);
 });

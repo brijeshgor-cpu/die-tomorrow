@@ -44,5 +44,7 @@ export const sound = {
   roll: (n) => { for (let i = 0; i < n * 3; i++) knock(0.05 + i * 0.045 + Math.random() * 0.03, 0.35 * (1 - i / (n * 4)), 900 + Math.random() * 1300); },
   score: (streak) => [0, 4, 7].forEach((s, i) => tone(392 * 2 ** ((s + Math.min(streak, 4) * 2 - 2) / 12), i * 0.075, 0.5, 0.07)),
   best: () => [0, 4, 7, 12].forEach((s, i) => tone(392 * 2 ** (s / 12), i * 0.12, 0.9, 0.06)),
+  tick: () => knock(0, 0.22, 1900),
+  sunset: () => [7, 4, 0, -5].forEach((s, i) => tone(392 * 2 ** (s / 12), i * 0.16, 0.8, 0.06)),
   no: () => tone(150, 0, 0.1, 0.06),
 };

@@ -253,6 +253,20 @@ button:disabled { cursor: default; }
   .btn.plain:hover, .icon:hover:not(:disabled) { background: var(--soft); }
 }
 
+/* ── Rush ───────────────────────────────────────────────── */
+[data-gmode=rush] .where { position: relative; }
+.clock { font: 700 30px/1 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.clock.low { color: var(--urgent); animation: beat 1s ease-in-out infinite; }
+@keyframes beat { 0%, 100% { transform: none; } 12% { transform: scale(1.16); } 30% { transform: none; } }
+.gain { position: absolute; left: calc(50% + 46px); top: 1px; padding: 3px 9px; border-radius: 99px; background: #FFC93C; color: #2E2508; font: 700 15px/1.3 var(--display); }
+@media (max-height: 519px) and (orientation: landscape) { .gain { left: calc(50% + 78px); } }
+[data-gmode=rush] .progress i { transition: width .35s linear; }
+/* The clock stops for any sheet, so the board cannot be studied behind it. */
+.hush .board, .hush .tray, .hush .layer, .hush .keep { visibility: hidden; }
+.sheet.rush .btn { justify-content: space-between; text-align: left; min-height: 60px; } .rush .btn small { font: 500 15px/1.2 var(--text); white-space: nowrap; } .rush .btn em { display: block; font: 400 14px/1.3 var(--text); color: var(--ink-2); }
+.buys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .buys div { display: grid; justify-items: center; padding: 10px 2px; border-radius: 14px; background: var(--well); }
+.buys dt { font-size: 13px; color: var(--ink-2); } .buys dd { font: 700 19px/1.25 var(--display); }
+
 /* ── Home ───────────────────────────────────────────────── */
 .home { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 .sky { --edge-pad: max(24px, calc(50% - 236px)); position: relative; flex: 1 1 56%; display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top) + 36px) var(--edge-pad) 0; overflow: hidden; }

@@ -7,7 +7,7 @@ import { BY_ID } from './objectives.js';
 import { face, WORDS } from './dice.js';
 import { sound } from './sound.js';
 import { prefs, keepGame } from './store.js';
-import { burst, setSky, $, $$, el, say, wait, still, animate, ICON, wordmark, times, plural } from './ui.js';
+import { burst, setSky, $, $$, el, say, wait, still, animate, ICON, wordmark, times, plural, clock } from './ui.js';
 
 const ARROW = {
   '‹': '<svg class="arrow" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 8L8 2M3.6 2H8v4.4"/></svg>',
@@ -38,12 +38,12 @@ const MESSAGES = {
 export class GameView {
   /** @param hooks {onPause, onSettings, onOver(events), best, coach} */
   constructor(root, g, hooks) {
-    Object.assign(this, { root, g, hooks, coach: null, sel: null, busy: false, drag: null, shown: g.score });
+    Object.assign(this, { root, g, hooks, coach: null, sel: null, busy: false, drag: null, shown: g.score, rush: g.mode === 'rush' });
     root.innerHTML = `
       <section class="game" aria-label="Game" data-gmode="${g.mode}">
         <header class="bar">
           <button class="icon" data-act="pause" aria-label="Pause">${ICON.pause}</button>
-          <div class="where">${wordmark('h1', 'small')}<span class="round"></span></div>
+          <div class="where">${this.rush ? '<h1 class="clock" role="timer" aria-label="Time left"></h1>' : wordmark('h1', 'small')}<span class="round"></span></div>
           <button class="icon" data-act="settings" aria-label="Settings">${ICON.settings}</button>
           <div class="progress" aria-hidden="true"><i></i></div>
         </header>
@@ -75,12 +75,14 @@ export class GameView {
     this.cards = new Map();
     this.bind();
     this.render({ snap: true });
+    if (this.rush) this.startClock();
     if (hooks.coach) (this.coach = hooks.coach).start(this);
   }
 
   destroy() {
     this.dead = true;
     removeEventListener('keydown', this.onKey);
+    document.removeEventListener('visibilitychange', this.onHide);
     this.sizes.disconnect();
     this.root.innerHTML = '';
   }
@@ -96,14 +98,62 @@ export class GameView {
     this.drawFoot();
   }
 
+  // ── The clock, in Rush ───────────────────────────────────────────────────
+
+  /** Time passes only while the player can see the board and act on it. */
+  startClock() {
+    let last = performance.now(), saved = last;
+    const step = (now) => {
+      if (this.dead) return;
+      const open = !!document.querySelector('dialog[open]');
+      this.el.classList.toggle('hush', open);
+      const ms = Math.min(now - last, 1000);
+      last = now;
+      if (!open && !this.busy && !document.hidden && now > (this.settled ?? 0)) {
+        if (E.tick(this.g, ms)) { this.drawClock(); this.cancelDrag(); this.finish(true); return; }
+        this.drawClock();
+        if (now - saved > 1000) { saved = now; this.keep(); }
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+    // Leaving the app pauses, so nobody comes back to a lost game.
+    this.onHide = () => { if (document.hidden) { this.keep(); if (!this.busy && !document.querySelector('dialog[open]')) this.hooks.onPause(); } };
+    document.addEventListener('visibilitychange', this.onHide);
+  }
+
+  drawClock() {
+    const { g } = this, full = E.RUSH.start * 1000 * (g.relaxed ? 2 : 1), left = Math.min(1, g.clock / full), text = clock(g.clock);
+    const at = Math.round(left * 400);
+    if (at !== this.sunAt) { this.sunAt = at; $('.progress i', this.el).style.width = `${at / 4}%`; }
+    const sky = left > 0.75 ? 1 : left > 0.45 ? 2 : left > 0.2 ? 3 : 4;
+    if (sky !== this.skyAt) setSky(this.skyAt = sky);
+    const node = $('.clock', this.el);
+    if (node.textContent === text) return;
+    node.textContent = text;
+    const s = Math.ceil(g.clock / 1000);
+    node.classList.toggle('low', s <= 10);
+    if (s <= 10 && s && !this.busy) sound.tick();
+    if (s === 30 || s === 10) say(`${s} seconds left.`);
+  }
+
+  /** Time won, beside the clock. */
+  gain(seconds) {
+    const chip = el(`<span class="gain">+${seconds}s</span>`);
+    $('.where', this.el).append(chip);
+    animate(chip, [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1.15)', opacity: 1, offset: 0.3 }, { transform: 'none' }], { duration: 380 });
+    setTimeout(() => chip.remove(), 1300);
+  }
+
   drawHeader() {
     const { g } = this, left = E.roundsLeft(g), endless = g.mode === 'endless';
-    $('.round', this.el).textContent = g.mode === 'tutorial' ? 'Tutorial'
+    $('.round', this.el).textContent = this.rush ? `Round ${g.round}${g.relaxed ? ', relaxed' : ''}` : g.mode === 'tutorial' ? 'Tutorial'
       : endless ? `Round ${g.round}, ${left} left` : `Round ${g.round} of ${g.total}`;
+    if (this.rush) this.drawClock();
     const done = endless ? g.meter / g.goal : (g.round - 1) / g.total;
-    $('.progress i', this.el).style.width = `${done * 100}%`;
+    if (!this.rush) $('.progress i', this.el).style.width = `${done * 100}%`;
     // The day passes as the game does. Endless loops through it.
-    setSky(endless ? Math.floor((g.round - 1) / 2) % 5 : Math.floor(((g.round - 1) / g.total) * 5));
+    if (!this.rush) setSky(endless ? Math.floor((g.round - 1) / 2) % 5 : Math.floor(((g.round - 1) / g.total) * 5));
     $('.score', this.el).textContent = this.shown;
     $('.best', this.el).textContent = endless ? `${g.goal - g.meter} pts to an extra round`
       : g.mode === 'practice' ? 'Practice' : this.hooks.best ? `${g.mode === 'daily' ? 'Best daily' : 'Best'} ${this.hooks.best}` : 'No best yet';
@@ -327,7 +377,8 @@ export class GameView {
     const status = E.isFilled(g, c) ? 'All filled. It scores when you finish the round.'
       : lost ? 'There aren’t enough suitable dice left to finish this one in time.'
       : c.left === 1 ? 'This is its last round.' : `It stays for ${c.left} more rounds, including this one.`;
-    const fits = E.isFilled(g, c) || !hand.length ? '' : fit.length ? `From your dice, ${listed(fit).replace(' or ', ' and ')} would fit.` : 'None of your dice fit right now.';
+    // The clock is stopped while this is open, so Rush does not work out the move for you.
+    const fits = this.rush || E.isFilled(g, c) || !hand.length ? '' : fit.length ? `From your dice, ${listed(fit).replace(' or ', ' and ')} would fit.` : 'None of your dice fit right now.';
     this.hooks.onInfo?.(c.id, { hue: HUES[BY_ID[c.id].fam], status, fits });
   }
 
@@ -547,17 +598,20 @@ export class GameView {
     this.finish();
   }
 
-  async finish() {
+  /** @param sunset true when Rush ran out of time mid-round */
+  async finish(sunset = false) {
     const { g } = this;
     this.busy = true;
     this.sel = null;
     this.drawTargets();
-    if (E.saveRest(g)) this.drawDice();
+    if (!sunset && E.saveRest(g)) this.drawDice();
     const used = g.dice.filter(E.isUsed).map((d) => ({ id: d.id, v: d.v, loc: { ...d.loc } }));
-    const ev = E.confirm(g);
+    const ev = sunset ? E.timeUp(g) : E.confirm(g);
     // State is saved before anything moves: closing the app now loses nothing.
     this.keep();
     this.hooks.onRound?.(ev);
+
+    if (sunset) { sound.sunset(); this.toast('Sunset! Time’s up.'); say('Time’s up.'); }
 
     // Used dice settle into the cards as printed faces.
     for (const d of used) {
@@ -585,11 +639,12 @@ export class GameView {
 
     if (ev.scored.length) {
       sound.score(g.streak);
+      if (ev.time) { this.gain(ev.time); this.drawClock(); }
       say(`Scored ${ev.points}. ${ev.scored.map((s) => BY_ID[s.id].name).join(' and ')} complete.`);
       await wait(320);
       this.countTo(g.score);
       this.bump(ev);
-      if (ev.scored.length > 1) this.toast(ev.scored.length === 2 ? 'Two at once!' : 'Three at once!');
+      if (ev.scored.length > 1 && !sunset) this.toast(ev.scored.length === 2 ? 'Two at once!' : 'Three at once!');
       await wait(380);
     } else {
       this.shown = g.score;
@@ -598,7 +653,7 @@ export class GameView {
     if (this.dead) return;
     if (ev.extra) this.toast(`${plural(ev.extra, 'extra round')} earned.`);
     if (ev.over) {
-      await wait(450);
+      await wait(sunset ? 1100 : 450);
       if (!this.dead) this.hooks.onOver(ev);
       return;
     }
@@ -606,12 +661,14 @@ export class GameView {
     this.busy = false;
     this.render({ fresh: ev.added });
     this.roll(rolled);
+    if (this.rush && E.pace(g) > 1 && (g.round - 1) % E.RUSH.every === 0) this.toast('The sun is sinking faster!');
     say(`Round ${g.round}. New dice: ${rolled.map((d) => WORDS[d.v]).join(', ')}. Saved: ${g.dice.filter((d) => d.kept).map((d) => WORDS[d.v]).join(', ') || 'none'}.`);
     this.coach?.advance();
   }
 
   roll(dice) {
     sound.roll(dice.length);
+    if (!still()) this.settled = performance.now() + 550 + dice.length * 55;     // Rush waits for the dice to land
     if (still()) return;
     dice.forEach((d, n) => {
       const node = this.dice.get(d.id), body = $('.body', node), delay = n * 55, turn = n % 2 ? 1 : -1;

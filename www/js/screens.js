@@ -5,8 +5,8 @@ import { emptyMode, emptyStats, dailyStreak, dayKey, fromKey, shiftDay, DICE_SET
 import { BY_ID } from './objectives.js';
 import { DETAILS } from './details.js';
 import { HISTORY, VERSION, longDate } from './history.js';
-import { MULTIPLIERS } from './engine.js';
-import { burst, setSky, $, $$, app, el, sheet, setPref, animate, still, ICON, wordmark, niceDate, times, plural } from './ui.js';
+import { MULTIPLIERS, RUSH } from './engine.js';
+import { burst, setSky, $, $$, app, el, sheet, setPref, animate, still, ICON, wordmark, niceDate, times, plural, clock } from './ui.js';
 import { sound } from './sound.js';
 
 const old = load('stats', null);
@@ -40,7 +40,7 @@ export function home(go) {
       <div class="ground"><svg class="grass" viewBox="0 0 400 24" preserveAspectRatio="none" aria-hidden="true"><path d="M0 14C80 -4 150 2 220 12S350 22 400 6V25H0z"/></svg>
         <button class="btn go ready" data-go="classic"><span>${inClassic ? 'Continue Classic' : 'Play Classic'}</span><small>${inClassic ? `Round ${inClassic.round} of 10` : best ? `Best ${best}` : '10 rounds'}</small></button>
         <button class="btn plain" data-go="daily"><span>${inDaily ? 'Continue Daily' : 'Daily Challenge'}<em>${day ? `Today’s score ${day.score}` : niceDate(new Date(), { weekday: 'long', day: 'numeric', month: 'long' })}</em></span><small>${streak ? `${streak}-day streak` : 'No streak yet'}</small></button>
-        <div class="modes">${small('endless', 'Endless Mode')}${small('practice', 'Practice')}</div>
+        <div class="modes">${small('rush', 'Rush')}${small('endless', 'Endless')}${small('practice', 'Practice')}</div>
         <nav>
           <button data-go="stats">${ICON.stats}Statistics</button>
           <button data-go="help">${ICON.help}How to Play</button>
@@ -71,9 +71,9 @@ function summary(g) {
 
 export function shareText(g) {
   const row = g.history.map((h) => (h.done > 1 ? '🟢' : h.done ? '🟩' : '⬜')).join('');
-  const name = g.mode === 'daily' ? `Daily ${niceDate(fromKey(g.date), { day: 'numeric', month: 'short', year: 'numeric' })}` : { classic: 'Classic', endless: 'Endless', practice: 'Practice' }[g.mode];
+  const name = g.mode === 'daily' ? `Daily ${niceDate(fromKey(g.date), { day: 'numeric', month: 'short', year: 'numeric' })}` : { classic: 'Classic', endless: 'Endless', practice: 'Practice', rush: g.relaxed ? 'Rush (relaxed)' : 'Rush' }[g.mode];
   const top = Math.max(1, ...g.history.map((h) => h.mult));
-  return `Dicety, ${name}\n${g.score} points, ${plural(g.completed, 'objective')}, best multiplier ${times(top)}\n${g.mode === 'endless' ? plural(g.history.length, 'round') : row}`;
+  return `Dicety, ${name}\n${g.score} points, ${plural(g.completed, 'objective')}, best multiplier ${times(top)}\n${g.mode === 'rush' ? `${plural(g.history.length, 'round')} before sunset` : g.mode === 'endless' ? plural(g.history.length, 'round') : row}`;
 }
 
 export function results(g, rec, fresh, go) {
@@ -88,7 +88,7 @@ export function results(g, rec, fresh, go) {
   app.innerHTML = `
     <section class="results ${rec.isBest ? 'isbest' : ''}">
       <div class="sunbox"><i class="sun" aria-hidden="true"></i>
-        <p class="r-mode">${g.mode === 'daily' ? `Daily Challenge, ${niceDate(fromKey(g.date))}` : { classic: 'Classic', endless: `Endless, ${g.history.length} rounds`, practice: 'Practice' }[g.mode]}</p>
+        <p class="r-mode">${g.mode === 'daily' ? `Daily Challenge, ${niceDate(fromKey(g.date))}` : { classic: 'Classic', endless: `Endless, ${g.history.length} rounds`, practice: 'Practice', rush: `Rush${g.relaxed ? ', relaxed' : ''}, ${plural(g.history.length, 'round')}` }[g.mode]}</p>
         <output class="score final">${g.score}</output>
         <p class="compare">${compare}</p>
       </div>
@@ -96,7 +96,7 @@ export function results(g, rec, fresh, go) {
       <figure class="rounds ${many ? 'many' : ''}" aria-label="Points by round: ${g.history.map((h, i) => `round ${i + 1}, ${h.points}`).join('; ')}">
         ${g.history.map((h, i) => `<div class="${h.done ? '' : 'zero'}"><b>${h.points || ''}</b><i data-heat="${MULTIPLIERS.indexOf(h.mult)}" style="height:${h.points ? Math.max(5, (h.points / max) * 100) : 0}%"></i><span>${many && (i + 1) % 5 ? '' : i + 1}</span></div>`).join('')}
       </figure>
-      <dl class="facts"><div><dd>${g.completed}</dd><dt>Completed</dt></div><div><dd>${g.expired}</dd><dt>Expired</dt></div><div><dd>${times(top)}</dd><dt>Top multiplier</dt></div></dl>
+      <dl class="facts"><div><dd>${g.completed}</dd><dt>Completed</dt></div>${g.mode === 'rush' ? `<div><dd>${clock(g.lasted)}</dd><dt>Time lasted</dt></div>` : `<div><dd>${g.expired}</dd><dt>Expired</dt></div>`}<div><dd>${times(top)}</dd><dt>Top multiplier</dt></div></dl>
       ${fresh.length ? `<p class="unlock">${fresh.map((d) => `<span data-set="${d.id}">${face(5)}</span>`).join('')}<span>${fresh.map((d) => d.name).join(' and ')} dice unlocked. Choose them in Settings.</span></p>` : ''}
       <div class="actions">
         <button class="btn go ready" data-go="again">Play Again</button>
@@ -139,19 +139,21 @@ function lineChart(log) {
 
 export function statistics(back, mode = 'classic') {
   setSky(2);
+  const byRounds = mode === 'endless' || mode === 'rush', easy = modeStats('relaxed');
   const m = modeStats(mode), tried = m.done + m.expired, used = Math.max(1, ...m.placed), all = m.placed.reduce((a, b) => a + b, 0);
   const today = dayKey(), cells = Array.from({ length: 28 }, (_, i) => shiftDay(today, i - 27));
   app.innerHTML = `
     <section class="page">
       <header class="bar"><button class="icon" data-back aria-label="Back">${ICON.back}</button><h1>Statistics</h1><span class="icon"></span></header>
-      <div class="seg" role="group" aria-label="Mode">${[['classic', 'Classic'], ['daily', 'Daily'], ['endless', 'Endless']].map(([k, n]) => `<button data-mode="${k}" aria-pressed="${k === mode}">${n}</button>`).join('')}</div>
+      <div class="seg" role="group" aria-label="Mode">${[['classic', 'Classic'], ['daily', 'Daily'], ['rush', 'Rush'], ['endless', 'Endless']].map(([k, n]) => `<button data-mode="${k}" aria-pressed="${k === mode}">${n}</button>`).join('')}</div>
       <div class="bigbest"><dd>${m.best || '–'}</dd><dt>Personal best</dt></div>
       <dl class="facts four">
         <div><dd>${m.games}</dd><dt>Games played</dt></div>
         <div><dd>${m.games ? Math.round(m.total / m.games) : '–'}</dd><dt>Average score</dt></div>
         <div><dd>${m.bestStreak || '–'}</dd><dt>Best scoring streak</dt></div>
-        <div><dd>${mode === 'endless' ? m.bestRounds || '–' : dailyStreak(stats)}</dd><dt>${mode === 'endless' ? 'Most rounds' : 'Daily streak'}</dt></div>
+        <div><dd>${byRounds ? m.bestRounds || '–' : dailyStreak(stats)}</dd><dt>${byRounds ? 'Most rounds' : 'Daily streak'}</dt></div>
       </dl>
+      ${mode === 'rush' && easy.games ? `<p class="note">Relaxed Rush: best ${easy.best} from ${plural(easy.games, 'game')}.</p>` : ''}
       <h2>Objectives</h2>
       <div class="rate"><div class="rail"><i style="width:${tried ? (m.done / tried) * 100 : 0}%"></i></div><p class="note">${tried ? `${m.done} completed, ${Math.round((m.done / tried) * 100)}% of those that left the board` : 'Finish a game to see your completion rate.'}</p></div>
       ${mode === 'daily' ? `<h2>Last four weeks</h2><div class="days">${cells.map((k) => { const d = stats.days[k]; return `<div class="${d ? 'on' : ''}" ${k === today ? 'aria-current="date"' : ''} aria-label="${niceDate(fromKey(k))}: ${d ? `${d.score} points` : 'not played'}"><span>${fromKey(k).getDate()}</span><b>${d ? d.score : ''}</b></div>`; }).join('')}</div>` : ''}
@@ -227,6 +229,23 @@ export function cardInfo(id, { hue, status, fits }) {
       <dl class="egs"><div><dt>Scores</dt><dd>${row(yes)}</dd></div><div><dt>Misses</dt><dd>${row(no)}<small>This ${why}.</small></dd></div></dl>
       <p class="now">${status} ${fits}</p>`,
     actions: [{ label: 'Got it', value: '', kind: 'go ready' }],
+  });
+}
+
+// ── Rush ───────────────────────────────────────────────────────────────────
+
+/** Explains the clock and lets the player pick a pace. Resolves to 'normal', 'relaxed' or ''. */
+export function rushIntro() {
+  const best = (m) => (modeStats(m).best ? `Best ${modeStats(m).best}` : '');
+  return sheet({
+    title: 'Beat the sunset', cls: 'rush',
+    body: `<p>Score all you can before the sun goes down. There’s no round limit, and every card you finish buys more daylight.</p>
+      <dl class="buys">${Object.entries(RUSH.card).map(([n, s]) => `<div><dt>${n} dice</dt><dd>+${s}s</dd></div>`).join('')}</dl>
+      <p>Reaching ×2 adds ${RUSH.heat} more seconds. The sun sinks faster every ${RUSH.every} rounds.</p>`,
+    actions: [
+      { label: `<span>Start</span><small>${best('rush') || `${RUSH.start} seconds`}</small>`, value: 'normal', kind: 'go ready' },
+      { label: `<span>Relaxed<em>Twice the time</em></span><small>${best('relaxed') || '3 minutes'}</small>`, value: 'relaxed', kind: 'plain' },
+    ],
   });
 }
 

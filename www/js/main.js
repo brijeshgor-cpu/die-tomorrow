@@ -2,10 +2,10 @@
 import { newGame } from './engine.js';
 import { freshSeed } from './rng.js';
 import { prefs, savedGame, activeMode, dropGame, leaveGame, keepGame, savePrefs } from './store.js';
-import { record, dayKey, unlocked, DICE_SETS } from './stats.js';
+import { record, recordKey, dayKey, unlocked, DICE_SETS } from './stats.js';
 import { GameView } from './game.js';
 import { Coach, tutorialGame } from './tutorial.js';
-import { home, results, statistics, settings, help, cardInfo, stats, saveStats } from './screens.js';
+import { home, results, statistics, settings, help, cardInfo, rushIntro, stats, saveStats } from './screens.js';
 import { app, applyPrefs, sheet } from './ui.js';
 
 let view = null;
@@ -30,25 +30,34 @@ function resumable(mode) {
   return g && g.v === 2 && !g.over && (mode !== 'daily' || g.date === dayKey()) ? g : null;
 }
 
-function start(mode, again = false) {
+function start(mode, again = false, relaxed = false) {
   let g = again ? null : resumable(mode);
+  if (mode === 'rush' && !g && !again) return chooseRush();
   if (!g) {
     const date = mode === 'daily' ? dayKey() : null;
-    g = newGame({ mode, date, seed: date ? `daily/${date}` : freshSeed() });
+    g = newGame({ mode, date, seed: date ? `daily/${date}` : freshSeed(), relaxed });
     g.id = freshSeed();
     keepGame(g);
     play(g, true);
   } else {
     keepGame(g);
     play(g, false);
+    if (mode === 'rush') pause(g);       // never drop anyone back into a running clock
   }
+}
+
+/** Rush explains its clock first, so no time is lost reading. */
+async function chooseRush() {
+  goHome();
+  const pick = await rushIntro();
+  if (pick) start('rush', true, pick === 'relaxed');
 }
 
 function play(g, rolling) {
   clear();
   let outcome = null, before = null;
   view = new GameView(app, g, {
-    best: stats.modes[g.mode]?.best ?? 0,
+    best: stats.modes[recordKey(g)]?.best ?? 0,
     onPause: () => pause(g),
     onInfo: cardInfo,
     onSettings: async () => { if (await settings() === 'reset') return goHome(); view?.render({ snap: true }); },
@@ -63,7 +72,7 @@ function play(g, rolling) {
     onOver: () => {
       clear();
       const fresh = DICE_SETS.filter((d) => unlocked(stats).includes(d.id) && !before.includes(d.id));
-      results(g, outcome, fresh, (to) => (to === 'again' ? start(g.mode, true) : goHome()));
+      results(g, outcome, fresh, (to) => (to === 'again' ? start(g.mode, true, g.relaxed) : goHome()));
     },
   });
   if (rolling) view.roll(g.dice);
@@ -75,7 +84,7 @@ async function pause(g) {
   const locked = g.mode === 'daily' && !stats.days[g.date];
   const pick = await sheet({
     title: 'Paused', cls: 'pause',
-    body: locked ? '<p>This is your one scored attempt at today’s challenge. It will wait for you if you leave.</p>' : teaching ? '' : '<p>Your game is saved.</p>',
+    body: locked ? '<p>This is your one scored attempt at today’s challenge. It will wait for you if you leave.</p>' : teaching ? '' : g.mode === 'rush' ? '<p>The clock has stopped, and your cards are hidden until you carry on.</p>' : '<p>Your game is saved.</p>',
     actions: [
       { label: 'Resume', value: '', kind: 'go ready' },
       ...(teaching || locked ? [] : [{ label: 'Start over', value: 'restart', kind: 'plain' }]),
@@ -84,8 +93,11 @@ async function pause(g) {
     ],
   });
   if (pick === 'home') goHome();
-  if (pick === 'restart') { dropGame(g.mode); start(g.mode, true); }
-  if (pick === 'help' && await help() === 'tutorial') teach(g.mode);
+  if (pick === 'restart') { dropGame(g.mode); start(g.mode, true, g.relaxed); }
+  if (pick === 'help') {
+    if (await help() === 'tutorial') return teach(g.mode);
+    if (g.mode === 'rush') pause(g);
+  }
 }
 
 /** Runs the tutorial, then moves on to whatever the player had asked for. */
@@ -105,7 +117,7 @@ function teach(next) {
         const pick = await sheet({
           title: 'That’s the whole game', cls: 'pause',
           body: '<p>Ten rounds, one score. Spend big today or save for tomorrow. Complete cards in back-to-back rounds and your multiplier climbs to ×2.</p>',
-          actions: [{ label: { classic: 'Play Classic', daily: 'Play the Daily Challenge', endless: 'Play Endless', practice: 'Start practising' }[to], value: 'go', kind: 'go ready' }, { label: 'Return Home', value: 'home', kind: 'plain' }],
+          actions: [{ label: { classic: 'Play Classic', daily: 'Play the Daily Challenge', endless: 'Play Endless', practice: 'Start practising', rush: 'Play Rush' }[to], value: 'go', kind: 'go ready' }, { label: 'Return Home', value: 'home', kind: 'plain' }],
         });
         finish(pick === 'go' ? to : null);
       },

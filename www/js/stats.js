@@ -8,6 +8,9 @@ export const dayKey = (d = new Date()) =>
 export const fromKey = (k) => new Date(...k.split('-').map((n, i) => n - (i === 1)));
 export const shiftDay = (k, by) => { const d = fromKey(k); d.setDate(d.getDate() + by); return dayKey(d); };
 
+/** Relaxed Rush keeps its own records, apart from the standard clock. */
+export const recordKey = (g) => (g.mode === 'rush' && g.relaxed ? 'relaxed' : g.mode);
+
 /**
  * Adds a finished game exactly once (keyed by game id). Practice and tutorial
  * games never count. Only the first finished attempt at a daily counts; later
@@ -31,7 +34,7 @@ export function record(stats, g) {
     stats.days[g.date] = { score: g.score, done: g.completed, rounds: g.history.map((h) => h.done), replays: 0, bestReplay: 0 };
   }
 
-  const m = (stats.modes[g.mode] ??= emptyMode());
+  const m = (stats.modes[recordKey(g)] ??= emptyMode());
   const previousBest = m.best;
   m.games++;
   m.total += g.score;
