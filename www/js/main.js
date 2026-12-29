@@ -4,14 +4,14 @@ import { freshSeed } from './rng.js';
 import { prefs, savedGame, activeMode, dropGame, leaveGame, keepGame, savePrefs, load, save } from './store.js';
 import { record, recordKey, dayKey, unlocked, DICE_SETS } from './stats.js';
 import { GameView } from './game.js';
-import { newRun, dayGame, endDay, dawn, owned } from './week.js';
-import { weekScreen, dayEnd, charmScreen } from './weekui.js';
+import { newRun, dayGame, endDay, dawn, owned, weekKey, yearOf, unfinished, modern, recordWeek } from './week.js';
+import { weekScreen, dayEnd, charmScreen, yearScreen, weekName } from './weekui.js';
 import { Coach, tutorialGame } from './tutorial.js';
 import { home, results, statistics, settings, help, cardInfo, rushIntro, stats, saveStats } from './screens.js';
 import { app, applyPrefs, sheet } from './ui.js';
 
 let view = null;
-let run = load('week', null);
+let run = modern(load('week', null));
 const saveRun = () => save('week', run);
 
 /** Marks newly earned charms as owned for good, and returns them. */
@@ -62,17 +62,28 @@ function start(mode, again = false, relaxed = false) {
 
 // ── The Long Year ──────────────────────────────────────────────────────────
 
-function week() {
+/** Opens a week, this one unless told otherwise. Nothing is started until Play. */
+function week(key = weekKey()) {
   clear();
   leaveGame();
-  if (run?.phase === 'night') return night([]);
-  if (!run || run.phase !== 'day') { run = newRun(freshSeed()); saveRun(); }
-  weekScreen(run, stats, !!resumable('week'), async (act) => {
-    if (act === 'play') return playDay();
-    if (act === 'charms') return book();
+  const mine = unfinished(run) && run.key === key;
+  if (mine && run.phase === 'night') return night([]);
+  const shown = mine ? run : newRun(key, freshSeed());
+  weekScreen(shown, stats, mine && !!resumable('week'), !mine && unfinished(run) ? run : null, async (act) => {
+    if (act === 'play') {
+      if (!mine) {
+        if (started() && !await sure(`Leave ${weekName(run.key).toLowerCase()}?`, `You’re on ${run.days[run.day - 1].name} in ${weekName(run.key).toLowerCase()}. You’ll lose that attempt, but you can replay the week.`, 'Leave it')) return;
+        run = shown;
+        dropGame('week');
+        saveRun();
+      }
+      return playDay();
+    }
+    if (act === 'charms') return book(key);
+    if (act === 'year') return year(yearOf(key), key);
+    if (act === 'other') return week(run.key);
     if (act === 'restart') {
-      const sure = await sheet({ title: 'Start the week again?', body: '<p>You’ll lose this week’s days and charms. Charms you’ve earned stay in your collection.</p>', actions: [{ label: 'Keep playing', value: '', kind: 'go ready' }, { label: 'Start again', value: 'yes', kind: 'plain' }] });
-      if (sure) { run = null; dropGame('week'); week(); }
+      if (await sure('Start the week again?', 'You’ll lose this week’s days and charms. Charms you’ve earned stay in your collection.', 'Start again')) { run = null; saveRun(); dropGame('week'); week(key); }
       return;
     }
     goHome();
@@ -80,7 +91,16 @@ function week() {
   scrollTo(0, 0);
 }
 
-function book() { charmScreen(stats, week); scrollTo(0, 0); }
+/** True when there is progress worth asking about before dropping it. */
+const started = () => unfinished(run) && (run.day > 1 || run.phase === 'night' || !!resumable('week'));
+const sure = (title, text, yes) => sheet({ title, body: `<p>${text}</p>`, actions: [{ label: 'Keep playing', value: '', kind: 'go ready' }, { label: yes, value: 'yes', kind: 'plain' }] });
+
+function book(key) { charmScreen(stats, () => week(key)); scrollTo(0, 0); }
+
+function year(n, from) {
+  clear();
+  yearScreen(n, stats, unfinished(run) ? run : null, (act, to) => (act === 'week' ? week(to) : act === 'year' ? year(to, from) : week(from)));
+}
 
 function playDay() {
   let g = resumable('week');
@@ -90,12 +110,13 @@ function playDay() {
   play(g, fresh);
 }
 
-function night(earned) {
+function night(earned, best = false) {
   clear();
-  dayEnd(run, earned, (act, take, drop) => {
-    if (act === 'dawn' || act === 'keep') { dawn(run, take, drop); saveRun(); return week(); }
-    if (act === 'charms') return book();
-    act === 'again' ? week() : goHome();
+  const { key } = run;
+  dayEnd(run, earned, best, (act, take, drop) => {
+    if (act === 'dawn' || act === 'keep') { dawn(run, take, drop); saveRun(); return week(key); }
+    if (act === 'year') return year(yearOf(key), key);
+    act === 'again' ? week(key) : goHome();
   });
 }
 
@@ -108,7 +129,7 @@ async function chooseRush() {
 
 function play(g, rolling) {
   clear();
-  let outcome = null, before = null, charms = [];
+  let outcome = null, before = null, charms = [], best = false;
   view = new GameView(app, g, {
     best: stats.modes[recordKey(g)]?.best ?? 0,
     onPause: () => pause(g),
@@ -122,15 +143,14 @@ function play(g, rolling) {
       charms = earnCharms();
       if (g.mode === 'week') {
         endDay(run, g, owned(stats));
-        const w = (stats.week ??= { runs: 0, wins: 0 });
-        if (run.phase !== 'night') { w.runs++; if (run.phase === 'won') w.wins++; }
+        if (!unfinished(run)) best = recordWeek(stats, run);
         saveRun();
       }
       saveStats();
       dropGame(g.mode);
     },
     onOver: () => {
-      if (g.mode === 'week') return night(charms);
+      if (g.mode === 'week') return night(charms, best);
       clear();
       const fresh = DICE_SETS.filter((d) => unlocked(stats).includes(d.id) && !before.includes(d.id));
       results(g, outcome, fresh, (to) => (to === 'again' ? start(g.mode, true, g.relaxed) : goHome()), charms);

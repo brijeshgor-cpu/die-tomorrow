@@ -6,8 +6,8 @@ import { BY_ID } from './objectives.js';
 import { DETAILS } from './details.js';
 import { HISTORY, VERSION, longDate } from './history.js';
 import { MULTIPLIERS, RUSH } from './engine.js';
-import { charmsEarned } from './weekui.js';
-import { DAYS } from './week.js';
+import { charmsEarned, weekName, weekDates } from './weekui.js';
+import { DAYS, weekKey, unfinished } from './week.js';
 import { burst, setSky, $, $$, app, el, sheet, setPref, animate, still, ICON, wordmark, niceDate, times, plural, clock } from './ui.js';
 import { sound } from './sound.js';
 
@@ -21,6 +21,7 @@ const modeStats = (m) => stats.modes[m] ?? emptyMode();
 // ── Home ───────────────────────────────────────────────────────────────────
 
 export function home(go, run = null) {
+  const week = weekKey(), inWeek = unfinished(run) && run.key === week && (run.day > 1 || savedGame('week'));
   const today = dayKey(), day = stats.days[today], streak = dailyStreak(stats);
   const open = (m) => { const g = savedGame(m); return g && !g.over && (m !== 'daily' || g.date === today) ? g : null; };
   const best = modeStats('classic').best, inClassic = open('classic'), inDaily = open('daily'), inRush = open('rush');
@@ -45,7 +46,7 @@ export function home(go, run = null) {
           <button class="btn plain" data-go="daily"><span>Daily<em>${day ? `Today’s score ${day.score}` : niceDate(new Date(), { weekday: 'short', day: 'numeric', month: 'short' })}</em></span><small>${inDaily ? `Continue round ${inDaily.round}` : streak ? `${streak}-day streak` : 'No streak yet'}</small></button>
           <button class="btn plain sunset" data-go="rush"><span>Rush<em>Beat the sunset</em></span><small>${inRush ? `Continue round ${inRush.round}` : modeStats('rush').best ? `Best ${modeStats('rush').best}` : `${RUSH.start} seconds`}</small></button>
         </div>
-        <button class="btn plain blossom" data-go="week"><span>The Long Year<em>${run && (run.day > 1 || open('week')) ? 'Spring, week 1' : 'Seven days, a new charm every night'}</em></span><small>${run && (run.day > 1 || open('week')) ? DAYS[run.day - 1].name : stats.week?.wins ? `${plural(stats.week.wins, 'week')} won` : 'New'}</small></button>
+        <button class="btn plain blossom" data-go="week"><span>The Long Year<em>${weekName(week)}, ${weekDates(week)}</em></span><small>${inWeek ? DAYS[run.day - 1].name : stats.weeks?.[week]?.wins ? 'Won' : stats.weeks?.[week] ? 'Try again' : 'New'}</small></button>
         <div class="modes">${small('endless', 'Endless')}${small('practice', 'Practice')}</div>
         <nav>
           <button data-go="stats">${ICON.stats}Statistics</button>

@@ -1,5 +1,8 @@
 // Version history, newest first. Shown in Settings; CHANGELOG.md is written from it by `npm run changelog`.
 export const HISTORY = [
+  { v: '3.1', date: '2026-12-29', name: 'A real year', notes: [
+    'The Long Year follows the calendar: a new week opens every Monday, with its own cards and targets.',
+    'A map of the year keeps your best week totals. Replay any open week with new dice.'] },
   { v: '3.0', date: '2026-12-29', name: 'The Long Year', notes: [
     'Spring, week 1: seven days with a target to beat, and dice that carry over from night to morning.',
     '12 charms that bend the rules. Six are ready, and six are earned in any mode.'] },

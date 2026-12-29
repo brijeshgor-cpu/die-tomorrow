@@ -1,5 +1,12 @@
 # Version history
 
+## 3.1 – A real year
+
+29 December 2026
+
+- The Long Year follows the calendar: a new week opens every Monday, with its own cards and targets.
+- A map of the year keeps your best week totals. Replay any open week with new dice.
+
 ## 3.0 – The Long Year
 
 29 December 2026

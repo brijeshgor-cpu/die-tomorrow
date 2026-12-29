@@ -300,6 +300,13 @@ button:disabled { cursor: default; }
 .night .arc { margin-top: 24px; } .night .sunbox { padding-block: clamp(8px, 2vh, 24px) 12px; } .night .score.final { font-size: clamp(64px, 20vw, 92px); margin: 0 0 4px; } .unlock .ico { flex: none; }
 .ground .blossom { background: #FFC3D6; color: #43182A; --edge: #D0839D; } .ground .blossom :is(em, small) { color: inherit; }
 
+.weeks { list-style: none; padding: 0; margin: 22px 0 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; }
+.weeks button { width: 100%; aspect-ratio: 1; min-height: 44px; display: grid; align-content: center; justify-items: center; gap: 2px; border-radius: 50%; background: var(--card); color: var(--ink); }
+.weeks b { font: 600 16px/1.1 var(--display); } .weeks span { font-size: 11.5px; line-height: 1; font-variant-numeric: tabular-nums; } .weeks span:empty { display: none; }
+.weeks :disabled { background: none; border: 2px dashed var(--line); color: var(--ink-2); } .weeks .won { background: #FFC93C; color: #2E2508; } .weeks .tried { border: 2px solid #F5A96B; }
+.weeks [aria-current] { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px #F2764F; } .year .note { text-align: center; } .year .actions { justify-items: center; }
+.week .pair .btn { gap: 6px; } .week .pair [data-act=year] { justify-content: center !important; }
+
 /* ── Home ───────────────────────────────────────────────── */
 .home { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 .sky { --edge-pad: max(24px, calc(50% - 236px)); position: relative; flex: 1 1 56%; display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top) + 36px) var(--edge-pad) 0; overflow: hidden; }

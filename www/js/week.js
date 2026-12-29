@@ -4,17 +4,42 @@ import { newGame } from './engine.js';
 import { rng, shuffle } from './rng.js';
 
 export const HOLD = 3;        // most charms carried at once
-export const GROW = 5;        // spring: points a card gains for every round it waits
+export const GROW = 5;        // points a card gains for every round it waits
+export const FIRST_YEAR = 2026;
 
-export const DAYS = [
-  { name: 'Monday', target: 80, note: '' },
-  { name: 'Tuesday', target: 100, note: '' },
-  { name: 'Wednesday', target: 120, note: '' },
-  { name: 'Thursday', target: 140, fog: true, note: 'Fog hides how long each card will stay.' },
-  { name: 'Friday', target: 160, note: '' },
-  { name: 'Saturday', target: 180, note: '' },
-  { name: 'Sunday', target: 280, rounds: 7, note: 'The big finish: seven rounds, and nothing left to save for.' },
-].map((d) => ({ rounds: 5, fog: false, ...d }));
+export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((name) => ({ name }));
+const BASE = [80, 100, 120, 140, 160, 180, 280];
+
+// ── The calendar ───────────────────────────────────────────────────────────
+// Weeks run Monday to Sunday and are numbered as calendars do (ISO 8601), so
+// week 1 holds the year's first Thursday and a few years have a 53rd week.
+
+const DAY = 864e5;
+const thursday = (ms) => ms + (3 - ((new Date(ms).getUTCDay() + 6) % 7)) * DAY;
+/** The week a date falls in, by the player's own clock, like '2026-53'. */
+export function weekKey(d = new Date()) {
+  const t = thursday(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), y = new Date(t).getUTCFullYear();
+  return `${y}-${String(1 + Math.floor((t - Date.UTC(y, 0, 1)) / (7 * DAY))).padStart(2, '0')}`;
+}
+export const keyFor = (year, n) => `${year}-${String(n).padStart(2, '0')}`;
+export const yearOf = (key) => Number(key.slice(0, 4));
+export const numberOf = (key) => Number(key.slice(5));
+export const weeksIn = (year) => numberOf(weekKey(new Date(year, 11, 28)));
+/** Monday and Sunday of a week, as local dates. */
+export function span(key) {
+  const mon = new Date(thursday(Date.UTC(yearOf(key), 0, 4)) - 3 * DAY + (numberOf(key) - 1) * 7 * DAY);
+  return [0, 6].map((n) => new Date(mon.getUTCFullYear(), mon.getUTCMonth(), mon.getUTCDate() + n));
+}
+
+/** What a week asks for: random targets and a random foggy day, the same for every player. */
+export function plan(key) {
+  const r = rng(`year/${key}`), hard = 0.85 + r() * 0.3, fog = 1 + Math.floor(r() * 5);
+  return DAYS.map(({ name }, i) => ({
+    name, rounds: i === 6 ? 7 : 5, fog: i === fog,
+    target: Math.round((BASE[i] * hard * (0.88 + r() * 0.24)) / 5) * 5,
+    note: i === fog ? 'Fog hides how long each card will stay.' : i === 6 ? 'The big finish: seven rounds, and nothing left to save for.' : '',
+  }));
+}
 
 const mode = (s, m, k) => s.modes[m]?.[k] ?? 0;
 /** Most dailies played close together, forgiving one missed day in between. */
@@ -55,13 +80,31 @@ export const owned = (s) => CHARMS.filter((c) => { if (!c.goal || s.charms?.incl
 
 // ── A run ──────────────────────────────────────────────────────────────────
 
-export const newRun = (seed) => ({ v: 1, seed: String(seed), day: 1, charms: [], carry: [], scores: [], offer: null, phase: 'day' });
-export const today = (run) => DAYS[run.day - 1];
+/** One attempt at a week. key fixes its cards and targets; seed gives this attempt its own dice. */
+export const newRun = (key, seed) => ({ v: 2, key, days: plan(key), seed: String(seed), day: 1, charms: [], carry: [], scores: [], offer: null, phase: 'day' });
+export const today = (run) => run.days[run.day - 1];
+export const unfinished = (run) => !!run && (run.phase === 'day' || run.phase === 'night');
+
+/** Runs saved before weeks followed the calendar finish with the targets they started with. */
+export function modern(run, key = weekKey()) {
+  if (!run || run.v === 2) return run;
+  return { ...run, v: 2, key, days: plan(key).map((d, i) => ({ ...d, target: BASE[i], fog: i === 3, note: i === 6 ? d.note : i === 3 ? 'Fog hides how long each card will stay.' : '' })) };
+}
+
+/** Keeps the best of every attempt at a week in stats.weeks. */
+export function recordWeek(stats, run) {
+  const w = ((stats.weeks ??= {})[run.key] ??= { tries: 0, wins: 0, best: 0, days: 0 });
+  const won = run.phase === 'won', total = run.scores.reduce((a, b) => a + b, 0), beat = won && total > w.best;
+  w.tries++;
+  w.days = Math.max(w.days, won ? 7 : run.scores.length - 1);
+  if (won) { w.wins++; w.best = Math.max(w.best, total); }
+  return beat && w.wins > 1;
+}
 
 /** The game for the run's current day. */
 export function dayGame(run) {
   const { rounds, target, fog } = today(run);
-  return newGame({ mode: 'week', seed: `${run.seed}/day/${run.day}`, week: { day: run.day, rounds, target, fog, grow: GROW, charms: run.charms, carry: run.carry } });
+  return newGame({ mode: 'week', seed: `${run.seed}/day/${run.day}`, week: { day: run.day, rounds, target, fog, grow: GROW, deal: `year/${run.key}/${run.day}`, charms: run.charms, carry: run.carry } });
 }
 
 /** Records a finished day. Moves the run to 'night', 'won' or 'lost'. */

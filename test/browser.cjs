@@ -208,6 +208,8 @@ const errors = [];
     run('week', async () => {
       const p = await open(390, 745, { taught: true, motion: 'off' });
       const run = () => store(p, 'week');
+      await p.clock.setFixedTime(new Date(2026, 11, 29, 12)); await p.reload();
+      assert((await p.textContent('[data-go=week]')).includes('Week 53, 28 Dec to 3 Jan'));
       await shot(p, 'w-home');
       await p.tap('[data-go=week]'); await shot(p, 'w-monday');
       await p.tap('[data-act=charms]'); await shot(p, 'w-book');
@@ -219,14 +221,15 @@ const errors = [];
       await p.tap('[data-go=week]');
       const want = ['second', 'deep', 'early'];
       for (let d = 1; d <= 7; d++) {
-        assert.equal((await run()).day, d);
+        if (d > 1) assert.equal((await run()).day, d);
+        const fog = d > 1 && (await run()).days[d - 1].fog;
         if (d === 3) await shot(p, 'w-wednesday');
         // Choose what tonight offers, so the awkward charms get tried together.
-        if (d < 4) await p.evaluate(([d, w]) => { const k = 'die-tomorrow.week', r = JSON.parse(localStorage[k]); r.charms = w.slice(0, d - 1); localStorage[k] = JSON.stringify(r); }, [d, want]);
+        if (d > 1 && d < 4) await p.evaluate(([d, w]) => { const k = 'die-tomorrow.week', r = JSON.parse(localStorage[k]); r.charms = w.slice(0, d - 1); localStorage[k] = JSON.stringify(r); }, [d, want]);
         await p.reload(); await p.tap('[data-go=week]');
         await p.tap('[data-act=play]'); await p.waitForTimeout(250);
-        if (d === 4) await shot(p, 'w-fog');
-        if (d === 4) assert(!/\d rounds|Last/.test(await p.textContent('.board')), 'fog hides the rounds left');
+        if (fog) await shot(p, 'w-fog');
+        if (fog) assert(!/\d rounds|Last/.test(await p.textContent('.board')), 'fog hides the rounds left');
         for (let i = 0; i < (d === 7 ? 7 : 5); i++) {
           if (d > 1 && i === 1) {
             const kept = p.locator('.die.kept');
@@ -260,13 +263,35 @@ const errors = [];
       }
       await p.waitForSelector('.isbest'); await shot(p, 'w-won');
       assert.equal((await run()).phase, 'won');
-      assert.deepEqual((await store(p, 'stats')).week, { runs: 1, wins: 1 });
-      await p.tap('[data-act=again]'); assert.equal((await run()).day, 1);
+      const total = (await run()).scores.reduce((a, b) => a + b, 0);
+      assert.deepEqual((await store(p, 'stats')).weeks, { '2026-53': { tries: 1, wins: 1, best: total, days: 7 } });
+      await p.tap('[data-act=year]'); await shot(p, 'w-year');
+      assert.equal(await p.locator('[data-week]').count(), 53);
+      assert.equal(await p.textContent('[data-week="2026-53"] span'), String(total));
+      await p.tap('[data-act=back]'); await p.tap('[data-act=back]');
+      assert((await p.textContent('[data-go=week]')).endsWith('Won'));
+      await p.tap('[data-go=week]'); await shot(p, 'w-replay');
       await p.tap('[data-act=play]'); await p.waitForTimeout(200);
       for (let i = 0; i < 5; i++) await round(p, 'random');
       await p.waitForSelector('.night'); await shot(p, 'w-lost');
       const end = await run();
-      assert.equal(end.phase, end.scores[0] >= 80 ? 'night' : 'lost');
+      assert.equal(end.phase, end.scores[0] >= end.days[0].target ? 'night' : 'lost');
+      // The next Monday brings week 1, with last year's weeks still open and an unfinished week still there.
+      await p.evaluate(() => { const k = 'die-tomorrow.week', r = JSON.parse(localStorage[k]); Object.assign(r, { phase: 'day', day: 3, scores: [90, 90], carry: [2, 5] }); localStorage[k] = JSON.stringify(r); });
+      await p.clock.setFixedTime(new Date(2027, 0, 4, 9)); await p.reload();
+      assert((await p.textContent('[data-go=week]')).includes('Week 1, 4 Jan to 10 Jan'));
+      assert((await p.textContent('[data-go=week]')).endsWith('New'));
+      await p.tap('[data-go=week]'); await shot(p, 'w-newweek');
+      await p.tap('[data-act=play]'); await shot(p, 'w-leave'); await p.tap('.sheet .go');
+      assert.equal((await run()).key, '2026-53', 'kept');
+      await p.tap('[data-act=year]');
+      assert.equal(await p.locator('[data-week]:enabled').count(), 1);
+      await p.tap('[data-year="2026"]'); await p.tap('[data-week="2026-10"]');
+      assert((await p.textContent('.bar')).includes('Week 10'));
+      await p.tap('[data-act=other]'); assert((await p.textContent('.ask')).includes('Wednesday'));
+      await p.tap('[data-act=back]'); await p.tap('[data-go=week]');
+      await p.tap('[data-act=play]'); await p.tap('.sheet .plain'); await p.waitForTimeout(200);
+      assert.equal((await run()).key, '2027-01');
     }),
 
     run('guide', async () => {
@@ -285,7 +310,7 @@ const errors = [];
       await p.tap('[data-go=settings]'); await p.locator('[data-history]').scrollIntoViewIfNeeded(); await shot(p, 'settings2');
       assert(await p.locator('.about img').evaluate((i) => i.complete && i.naturalWidth > 0), 'icon loads');
       await p.tap('[data-history]'); await p.waitForTimeout(200); await shot(p, 'history');
-      assert.equal(await p.locator('.history section').count(), 14);
+      assert.equal(await p.locator('.history section').count(), 15);
       await p.locator('.history [data-close]').tap(); await p.waitForSelector('.history', { state: 'detached' });
       assert.equal(await p.locator('dialog').count(), 1, 'returns to Settings');
     }),

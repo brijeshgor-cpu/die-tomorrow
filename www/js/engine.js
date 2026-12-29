@@ -73,7 +73,7 @@ function draw(g) {
   if (i < 0) i = g.deck.findIndex((c) => usable(cardOf(c)));
   if (i < 0) {
     g.pass++;
-    g.deck.push(...buildDeck(g.seed, g.pass));
+    g.deck.push(...buildDeck(g.week?.deal ?? g.seed, g.pass));
     return draw(g);
   }
   const [c] = g.deck.splice(i, 1);
@@ -101,7 +101,8 @@ function fillBoard(g) {
 /**
  * @param {{mode: string, seed: string, date?: string, script?: object}} opts
  *   script fixes rolls and cards, and is used only by the tutorial.
- *   week describes one day of the Long Year: { day, rounds, target, charms, carry, grow, fog }.
+ *   week describes one day of the Long Year: { day, rounds, target, charms, carry, grow, fog, deal }.
+ *   deal seeds the cards apart from the dice, so a replayed week has the same cards but new rolls.
  */
 export function newGame({ mode, seed, date = null, script = null, relaxed = false, week = null }) {
   const g = {
@@ -116,7 +117,7 @@ export function newGame({ mode, seed, date = null, script = null, relaxed = fals
     meter: 0, goal: ENDLESS.first,
   };
   if (mode === 'rush') Object.assign(g, { relaxed, clock: RUSH.start * 1000 * (relaxed ? 2 : 1), lasted: 0 });
-  g.deck = script ? script.cards.map((c) => ({ ...c })) : buildDeck(seed);
+  g.deck = script ? script.cards.map((c) => ({ ...c })) : buildDeck(week?.deal ?? seed);
   if (week) {
     const { charms, carry, ...rules } = week;
     Object.assign(g, { charms: [...charms], week: rules, carry: [], streak: charms.includes('hot') ? 1 : 0 });

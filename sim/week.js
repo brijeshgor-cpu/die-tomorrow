@@ -6,7 +6,7 @@ import { availableParallelism } from 'node:os';
 import { newGame, move, confirm, turn, canTurn, has } from '../www/js/engine.js';
 import { choose } from '../www/js/planner.js';
 import { rng } from '../www/js/rng.js';
-import { CHARMS, DAYS, GROW, HOLD, newRun, dayGame, endDay, dawn } from '../www/js/week.js';
+import { CHARMS, DAYS, GROW, HOLD, newRun, dayGame, endDay, dawn, keyFor } from '../www/js/week.js';
 
 /** Plays a day out. The planner also decides which saved dice to turn. */
 export function play(g, who, r) {
@@ -40,7 +40,7 @@ const jobs = {
   runs: ({ who, pool, from, to }) => {
     const out = [];
     for (let i = from; i < to; i++) {
-      const r = rng(`w/${i}`), run = newRun(`w${i}`), scores = [];
+      const r = rng(`w/${i}`), run = newRun(keyFor(2027, (i % 52) + 1), `w${i}`), scores = [];
       // Plays on after a miss, so every day gets a full spread of scores.
       while (true) {
         const g = play(dayGame(run), who, r);
@@ -51,7 +51,7 @@ const jobs = {
         g.week.target = real;
         dawn(run, run.offer[0], run.charms[Math.floor(r() * HOLD)]);
       }
-      out.push(scores);
+      out.push(scores.map((s, k) => [s, run.days[k].target]));
     }
     return out;
   },
@@ -87,9 +87,9 @@ async function main() {
     const runs = (await pool(parts)).flat(), alive = runs.map(() => true);
     console.log(`\n${label}\nday        target  low10  mid  top10   pass  still in`);
     DAYS.forEach((d, k) => {
-      const s = runs.map((x) => x[k]).sort((a, b) => a - b), ok = s.filter((v) => v >= d.target).length / N;
-      runs.forEach((x, i) => { alive[i] &&= x[k] >= d.target; });
-      console.log(d.name.padEnd(10), String(d.target).padStart(5), String(s[Math.floor(N * 0.1)]).padStart(6), String(s[Math.floor(N / 2)]).padStart(5), String(s[Math.floor(N * 0.9)]).padStart(6), `${(ok * 100).toFixed(0)}%`.padStart(6), `${((100 * alive.filter(Boolean).length) / N).toFixed(0)}%`.padStart(8));
+      const s = runs.map((x) => x[k][0]).sort((a, b) => a - b), ok = runs.filter((x) => x[k][0] >= x[k][1]).length / N, t = runs.map((x) => x[k][1]);
+      runs.forEach((x, i) => { alive[i] &&= x[k][0] >= x[k][1]; });
+      console.log(d.name.padEnd(10), `${Math.min(...t)}-${Math.max(...t)}`.padStart(7), String(s[Math.floor(N * 0.1)]).padStart(6), String(s[Math.floor(N / 2)]).padStart(5), String(s[Math.floor(N * 0.9)]).padStart(6), `${(ok * 100).toFixed(0)}%`.padStart(6), `${((100 * alive.filter(Boolean).length) / N).toFixed(0)}%`.padStart(8));
     });
   }
 }
