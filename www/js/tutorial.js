@@ -1,5 +1,6 @@
-// A two-round scripted game. Each step allows only the action it teaches.
-import { newGame, dieById, savedCount, handCount, mustUse, legalSlots, isFilled } from './engine.js';
+// Two rounds with fixed dice and cards, and a coach who advises but never blocks a legal move.
+import { newGame, dieById, mustUse } from './engine.js';
+import { tip, LESSONS } from './tips.js';
 import { $, el, say } from './ui.js';
 
 export const tutorialGame = () => newGame({
@@ -11,8 +12,10 @@ export const tutorialGame = () => newGame({
   },
 });
 
+const ROLL = { n: 0, text: 'Every game starts with five dice.', button: 'Roll the dice' };
+
 export class Coach {
-  constructor({ onDone, onSkip }) { Object.assign(this, { onDone, onSkip, n: 0, waiting: true }); }
+  constructor({ onDone, onSkip }) { Object.assign(this, { onDone, onSkip, waiting: true, now: ROLL }); }
 
   start(view) {
     this.view = view;
@@ -24,79 +27,45 @@ export class Coach {
     view.render();
   }
 
-  card(id) { return this.view.g.board.find((c) => c.id === id); }
-  at(v, id) { const c = this.card(id); return !!c && this.view.g.dice.some((d) => d.v === v && d.loc.uid === c.uid); }
-
-  get steps() {
-    const g = this.view.g;
-    const into = (v, id, i) => ({
-      die: (d) => d.v === v && d.loc.at === 'hand',
-      ok: (d, l) => d.v === v && l.at === 'slot' && l.uid === this.card(id)?.uid && (i == null || l.i === i),
-      done: () => this.at(v, id),
-    });
-    return this._steps ??= [
-      { text: 'Every game starts with five dice.', button: 'Roll the dice', done: () => !this.waiting },
-      { text: 'Tap the 5, then tap Lucky Seven. You can drag it too.', ...into(5, 'lucky') },
-      { text: 'Lucky Seven needs a total of 7. Add the 2.', ...into(2, 'lucky') },
-      { text: 'Bigger cards can take more than one round. Put the 3 in Mountain’s first slot.', ...into(3, 'mountain', 0) },
-      { text: 'A 6 will be a perfect peak, once you have something lower to follow it. Save both sixes for tomorrow.', die: (d) => d.loc.at === 'hand', ok: (d, l) => l.at === 'save' && !g.dice.some((x) => x.loc.at === 'save' && x.loc.i === l.i), done: () => savedCount(g) === 2 },
-      { text: 'Finish the round to score.', finish: true, done: () => g.round === 2 },
-      // Any dice that finish Mountain are right here, not only the saved 6.
-      { text: 'Your saved dice, plus three new ones. Finish Mountain: go higher, then lower.',
-        die: (d) => d.loc.at === 'hand' && legalSlots(g, d.id).some((l) => l.uid === this.card('mountain')?.uid),
-        ok: (d, l) => l.at === 'slot' && l.uid === this.card('mountain')?.uid,
-        done: () => isFilled(g, this.card('mountain')) },
-      { text: 'Play as many more as you like. Each one you don’t save is one fewer die tomorrow.', free: true, finish: true, die: (d) => d.loc.at === 'hand', done: () => g.round === 3 },
-    ];
-  }
-
-  get step() { return this.steps[this.n]; }
-  button() { return this.step?.button; }
+  button() { return this.now.button; }
 
   press() {
-    if (!this.step?.button) return false;
+    if (!this.waiting) return false;
     this.waiting = false;
     this.view.layer.classList.remove('unrolled');
     this.view.roll(this.view.g.dice);
     this.advance();
+    this.view.drawFoot();
     return true;
   }
 
-  allow(die, loc) {
-    const s = this.step;
-    if (!s || this.waiting) return false;
-    if (s.free) {
-      const m = this.card('mountain');
-      return !(die.loc.at === 'slot' && die.loc.uid === m?.uid) && !(loc.at === 'slot' && loc.uid === m?.uid);
-    }
-    return s.ok?.(die, loc) ?? false;
-  }
+  /** Every real move is open once the dice are rolled. */
+  allow() { return !this.waiting; }
+  mayFinish() { return !this.waiting && !mustUse(this.view.g); }
 
-  mayFinish() { return !!this.step?.finish && !mustUse(this.view.g); }
-
+  /** Reads the table again after any change to it. */
   advance() {
-    const before = this.n;
-    while (this.step?.done()) this.n++;
-    if (this.n === before) return this.mark();
-    if (!this.step) return this.onDone();
-    this.show();
-    this.view.drawFoot();
-    this.view.drawTargets();
+    const { g } = this.view;
+    if (g.round > 2) return this.onDone();
+    const before = this.now.text;
+    this.now = tip(g);
+    if (this.now.text !== before) this.show();
+    this.mark();
   }
 
   show() {
-    this.box.innerHTML = `<p>${this.step.text}</p><div class="c-foot"><span class="dots" aria-hidden="true">${this.steps.map((_, i) => `<i class="${i <= this.n ? 'on' : ''}"></i>`).join('')}</span><button class="link">Skip tutorial</button></div>`;
+    this.box.innerHTML = `<p>${this.now.text}</p><div class="c-foot"><span class="dots" aria-hidden="true">${Array.from({ length: LESSONS + 1 }, (_, i) => `<i class="${i <= this.now.n ? 'on' : ''}"></i>`).join('')}</span><button class="link">Skip tutorial</button></div>`;
     $('button', this.box).onclick = () => this.onSkip();
-    say(this.step.text);
+    say(this.now.text);
   }
 
-  /** Points at what to touch next. */
+  /** Points at a good next move. */
   mark() {
-    const { view } = this, s = this.step;
+    const { view } = this;
     for (const [id, node] of view.dice) {
       const d = dieById(view.g, id);
-      node.classList.toggle('point', !!d && view.sel == null && !this.waiting && !!s?.die?.(d) && handCount(view.g) > 0);
+      node.classList.toggle('point', !!d && d.loc.at === 'hand' && view.sel == null && !this.waiting && !!this.now.die?.(d));
     }
-    $('.go', view.el).classList.toggle('point', !!s?.button || !!(s?.finish && !mustUse(view.g)));
+    $('.go', view.el).classList.toggle('point', !!this.now.button || (!!this.now.finish && this.mayFinish()));
   }
 }

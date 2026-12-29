@@ -48,8 +48,6 @@ const errors = [];
       await p.tap('.go'); await p.waitForTimeout(750); await shot(p, 'tut1');
       const die = (v) => p.locator(`.die[aria-label^="Die showing ${v},"][data-at=hand]`).first();
       const card = (n) => p.locator('.card', { hasText: n });
-      await die('three').tap(); await p.locator('.slot').nth(3).tap();            // off script: refused
-      assert.equal(await p.locator('.die[data-at=slot]').count(), 0);
       await die('five').tap(); await card('Lucky Seven').tap();
       await die('two').tap(); await card('Lucky Seven').tap();
       await die('three').tap(); await card('Mountain').locator('.slot').nth(0).tap();
@@ -60,7 +58,7 @@ const errors = [];
       await die(a).tap(); await card('Mountain').locator('.slot').nth(backwards ? 2 : 1).tap();
       await die(b).tap(); await card('Mountain').locator('.slot').nth(backwards ? 1 : 2).tap();
       assert.equal(await p.locator('.die[data-at=slot]').count(), 2, `${a} and ${b} finish Mountain`);   // the 3 is now part of the card
-      assert((await p.textContent('.coach')).startsWith('Play as many more'), 'moves on once Mountain is full');
+      assert((await p.textContent('.coach')).startsWith('Scoring twice in a row pays ×1.25'), 'moves on once Mountain is full');
       await p.locator('.die[data-at=hand]').first().tap(); await p.tap('.waste');
       await shot(p, 'tut5');
       await p.tap('.go'); await p.waitForTimeout(1500); await shot(p, 'tut4');
@@ -68,6 +66,29 @@ const errors = [];
       assert.equal((await active(p)).mode, 'classic');
       assert.equal(await store(p, 'stats'), null, 'tutorial records nothing');
     })),
+
+    // Ignoring all the advice: real rules, undo, Waste, and both sixes played at once.
+    run('tutorialfree', async () => {
+      const p = await open(390, 745, {});
+      await p.tap('[data-go=classic]'); await p.tap('.go'); await p.waitForTimeout(900);
+      const die = (v) => p.locator(`.die[aria-label^="Die showing ${v},"][data-at=hand]`).first();
+      const card = (n) => p.locator('.card', { hasText: n });
+      const inSlots = () => p.locator('.die[data-at=slot]').count();
+      await die('three').tap(); await card('High Road').tap(); await p.waitForTimeout(200);
+      assert.equal(await p.textContent('.toast'), 'High Road needs a 4, 5 or 6 there.');
+      for (const [i, v] of ['six', 'six', 'five'].entries()) { await die(v).tap(); await card('High Road').locator('.slot').nth(i).tap(); }
+      assert.equal(await inSlots(), 3, 'both sixes and the five play in round one');
+      await p.waitForTimeout(400); await shot(p, 'free1');
+      await p.tap('[data-act=undo]'); assert.equal(await inSlots(), 2);
+      await die('five').tap(); await card('High Road').locator('.slot').nth(2).tap();
+      await die('two').tap(); await p.tap('.waste'); await die('three').tap(); await p.tap('.waste');
+      assert((await p.textContent('.coach')).startsWith('Nothing saved'));
+      await p.tap('.go'); await p.waitForTimeout(1700); await shot(p, 'free2');
+      assert((await p.textContent('.coach')).startsWith('You saved none'));
+      assert.equal(await p.locator('.die').count(), 3);
+      await die('two').tap(); await p.tap('.waste'); await p.tap('.go'); await p.waitForTimeout(1500);
+      assert.equal(await p.locator('[data-close=go]').count(), 1, 'ends after two rounds however it is played');
+    }),
 
     run('classic', async () => {
       const p = await open(390, 745, { taught: true });
@@ -199,7 +220,7 @@ const errors = [];
       await p.tap('[data-go=settings]'); await p.locator('[data-history]').scrollIntoViewIfNeeded(); await shot(p, 'settings2');
       assert(await p.locator('.about img').evaluate((i) => i.complete && i.naturalWidth > 0), 'icon loads');
       await p.tap('[data-history]'); await p.waitForTimeout(200); await shot(p, 'history');
-      assert.equal(await p.locator('.history section').count(), 11);
+      assert.equal(await p.locator('.history section').count(), 12);
       await p.locator('.history [data-close]').tap(); await p.waitForSelector('.history', { state: 'detached' });
       assert.equal(await p.locator('dialog').count(), 1, 'returns to Settings');
     }),

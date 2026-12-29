@@ -1,5 +1,12 @@
 # Version history
 
+## 2.9 – A freer tutorial
+
+29 December 2026
+
+- Every move from the real game works in the tutorial, including undo and Waste.
+- Its advice now follows what you do.
+
 ## 2.8 – Longer Rush
 
 29 December 2026

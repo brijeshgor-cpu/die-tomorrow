@@ -309,7 +309,7 @@ export class GameView {
     const on = this.coach?.button?.() ? true : ready;
     go.classList.toggle('ready', on);
     go.setAttribute('aria-disabled', !on);
-    $('[data-act=undo]', this.el).disabled = !g.undo.length || !!this.coach || this.busy;
+    $('[data-act=undo]', this.el).disabled = !g.undo.length || this.busy;
   }
 
   /** Dice still in hand save themselves on finishing, unless the player turned that off. */
@@ -408,7 +408,7 @@ export class GameView {
     const d = E.dieById(this.g, id);
     if (!d || this.busy) return;
     if (this.sel === id) {
-      if (d.loc.at !== 'hand' && !this.coach) return this.place(id, { at: 'hand' }, viaKey);
+      if (d.loc.at !== 'hand') return this.place(id, { at: 'hand' }, viaKey);
       return this.select(null);
     }
     // With a die in hand, tapping a placed die swaps them where that is legal.
@@ -436,7 +436,7 @@ export class GameView {
     if (why || (this.coach && !this.coach.allow(E.dieById(this.g, id), loc))) {
       sound.no();
       if (loc.at === 'slot') this.shake(this.cards.get(loc.uid));
-      this.toast(why ? (loc.at === 'slot' && why === 'no-fit' ? this.whyNot(id, loc) : MESSAGES[why]) ?? 'That die can’t go there.' : 'Follow the highlighted die for now.');
+      this.toast(why ? (loc.at === 'slot' && why === 'no-fit' ? this.whyNot(id, loc) : MESSAGES[why]) ?? 'That die can’t go there.' : 'Roll the dice first.');
       this.sel = null;
       this.render();
       return false;
@@ -463,6 +463,7 @@ export class GameView {
     sound.lift();
     this.keep();
     this.render();
+    this.coach?.advance();
   }
 
   keep() { if (this.g.mode !== 'tutorial') keepGame(this.g); }
@@ -567,13 +568,13 @@ export class GameView {
   key(e) {
     if (document.querySelector('dialog[open]') || e.altKey || this.busy) return;
     const k = e.key.toLowerCase();
-    if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); if (!this.coach) this.undo(); return; }
+    if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); this.undo(); return; }
     if (e.ctrlKey || e.metaKey) return;
     if (k >= '1' && k <= '5') { const d = this.g.dice.find((x) => x.spot === k - 1); if (d) { this.tapDie(d.id, true); } }
     else if (k === 'escape') { e.preventDefault(); if (this.sel != null) this.select(null); else this.hooks.onPause(); }
     else if (k === 't' && this.sel != null) this.dropOnSave(null, true);
     else if (k === 'w' && this.sel != null) this.place(this.sel, { at: 'waste' }, true);
-    else if (k === 'u' && !this.coach) this.undo();
+    else if (k === 'u') this.undo();
     else if (k === 'f') this.go();
     else if (k.startsWith('arrow')) {
       const list = this.sel != null ? $$('.slot.can, .keep.can, .waste.can', this.el) : $$('.die', this.el);

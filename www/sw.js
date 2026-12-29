@@ -1,10 +1,10 @@
 // Offline play: everything the game needs is cached on first visit.
 // Raise VERSION whenever any file changes.
-const VERSION = 'dt-11';
+const VERSION = 'dt-12';
 const FILES = ['./', 'index.html', 'css/style.css', 'guide.html', 'css/guide.css', 'fonts/display.woff2', 'fonts/text.woff2', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   ...['home', 'pick', 'save', 'screen', 'score', 'gap', 'late', 'rules', 'results'].map((f) => `guide/${f}.webp`),
-  ...['main', 'rng', 'objectives', 'details', 'history', 'engine', 'planner', 'store', 'stats', 'dice', 'sound', 'ui', 'game', 'tutorial', 'screens'].map((f) => `js/${f}.js`)];
+  ...['main', 'rng', 'objectives', 'details', 'history', 'engine', 'planner', 'store', 'stats', 'dice', 'sound', 'ui', 'game', 'tutorial', 'tips', 'screens'].map((f) => `js/${f}.js`)];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys()

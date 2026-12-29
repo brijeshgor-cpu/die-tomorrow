@@ -4,6 +4,7 @@ import { newGame, move, confirm, canConfirm, undo, saveRest, refusal, legalSlots
 import { OBJECTIVES, BY_ID, encode, POW7 } from '../www/js/objectives.js';
 import { DETAILS } from '../www/js/details.js';
 import { choose } from '../www/js/planner.js';
+import { tip } from '../www/js/tips.js';
 import { rng } from '../www/js/rng.js';
 
 const script = (rolls, cards, total) => ({ rolls, cards, total });
@@ -323,4 +324,26 @@ test('rush: at sunset filled cards score and buy no time, and a blank round is d
   timeUp(h);
   assert.equal(h.history.length, 1);
   assert.equal(h.score, BY_ID.lucky.pts);
+});
+
+test('tutorial advice holds whatever the player does', () => {
+  const cards = [['lucky', 3], ['mountain', 2], ['highroad', 3], ['echo', 4], ['tightrope', 4], ['mirror', 3], ['poles', 3], ['waltz', 3]].map(([id, life]) => ({ id, life }));
+  const seen = new Set();
+  for (let n = 0; n < 1500; n++) {
+    const r = rng(`tips/${n}`), any = (a) => a[Math.floor(r() * a.length)];
+    const g = newGame({ mode: 'tutorial', seed: 'tutorial', script: { total: 10, rolls: [[5, 2, 3, 6, 6], [2, 4, 5]], cards } });
+    for (let k = 0; g.round < 3 && k < 200; k++) {
+      const t = tip(g);
+      seen.add(t.text);
+      assert(t.text.length < 105, t.text);
+      if (t.finish) assert.equal(mustUse(g), 0, t.text);
+      for (const d of g.dice) if (d.loc.at === 'hand' && t.die?.(d)) assert(legalSlots(g, d.id).length, `points at a die with nowhere to go: ${t.text}`);
+      if (/finish|fit/.test(t.text) && t.die && !mustUse(g)) assert(g.dice.some((d) => d.loc.at === 'hand' && t.die(d)), t.text);
+      if (!mustUse(g) && r() < 0.3) { saveRest(g); confirm(g); continue; }
+      const d = any(g.dice), to = any([...legalSlots(g, d.id), { at: 'waste' }, { at: 'save', i: 0 }, { at: 'hand' }]);
+      move(g, d.id, to);
+    }
+  }
+  assert(seen.size > 15);
+  if (process.env.TIPS) console.log([...seen].join('\n'));
 });
