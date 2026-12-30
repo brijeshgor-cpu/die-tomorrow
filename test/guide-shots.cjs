@@ -8,7 +8,7 @@ const [url, out] = process.argv.slice(2);
   const c = await b.newContext({ viewport: { width: 390, height: 745 }, deviceScaleFactor: 2, hasTouch: true, serviceWorkers: 'block' });
   const p = await c.newPage();
   p.on('pageerror', (e) => { throw e; });
-  await p.clock.setFixedTime(new Date(2027, 2, 17, 12));      // week 11, so the year map has a past and a future
+  await p.clock.setFixedTime(new Date(2027, 2, 15, 12));      // Monday of week 11, so the year map has a past and a future
   await p.goto(url);
   await p.evaluate(() => { localStorage['die-tomorrow.prefs'] = JSON.stringify({ taught: true, motion: 'off', theme: 'light', sound: false }); });
 
@@ -88,13 +88,14 @@ const [url, out] = process.argv.slice(2);
   await snap('results');
 
   // The Long Year: a real week, played by the planner until the night or day wanted.
+  await p.clock.setFixedTime(new Date(2027, 2, 18, 12));
   const week = async (day, at) => {
     await p.evaluate(async ([day, at]) => {
       const E = await import('./js/engine.js'), P = await import('./js/planner.js'), W = await import('./js/week.js');
       const r = (await import('./js/rng.js')).rng('guide'), run = W.newRun('2027-11', 'guide');
       const pool = W.CHARMS.map((c) => c.id);
       while (!(run.day === day && run.phase === at)) {
-        if (run.phase === 'night') { W.dawn(run, run.offer[0], run.charms[0]); continue; }
+        if (run.phase === 'night') { W.dawn(run, run.offer[0] ?? null, run.charms[0]); continue; }
         const g = W.dayGame(run);
         while (!g.over) {
           const m = P.choose(g, 'planner', r);
@@ -103,12 +104,12 @@ const [url, out] = process.argv.slice(2);
           m.save.forEach((d, i) => E.move(g, d.id, { at: 'save', i }));
           E.confirm(g);
         }
-        if (W.endDay(run, g, pool) === 'lost') throw new Error('the example week was lost');
+        W.endDay(run, g, pool);
       }
       const weeks = {};
-      [1, 2, 4, 5, 6, 7, 9, 10].forEach((n) => { weeks[W.keyFor(2027, n)] = n % 5 ? { tries: 2, wins: 1, best: 1480 + n * 53, days: 7 } : { tries: 1, wins: 0, best: 0, days: n / 5 + 2 }; });
+      [1, 2, 4, 5, 6, 7, 9, 10].forEach((n) => { weeks[W.keyFor(2027, n)] = n % 5 ? { tries: 2, wins: 1, best: 1480 + n * 53, suns: 6 } : { tries: 1, wins: 0, best: 900, suns: n / 5 + 2 }; });
       localStorage['die-tomorrow.stats'] = JSON.stringify({ v: 2, modes: {}, days: {}, seen: [], earned: [], charms: pool, weeks });
-      localStorage['die-tomorrow.week'] = JSON.stringify(run);
+      localStorage['die-tomorrow.runs'] = JSON.stringify({ [run.key]: run });
       localStorage['die-tomorrow.games'] = JSON.stringify({ active: null, by: {} });
     }, [day, at]);
     await p.reload(); await wait(500);

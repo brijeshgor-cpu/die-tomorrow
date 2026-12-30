@@ -9,7 +9,7 @@ import { sound } from './sound.js';
 import { prefs, keepGame } from './store.js';
 import { chip, charmInfo } from './weekui.js';
 import { DAYS } from './week.js';
-import { burst, setSky, $, $$, el, say, wait, still, animate, ICON, wordmark, times, plural, clock } from './ui.js';
+import { sheet, burst, setSky, $, $$, el, say, wait, still, animate, ICON, wordmark, times, plural, clock } from './ui.js';
 
 const ARROW = {
   '‹': '<svg class="arrow" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 8L8 2M3.6 2H8v4.4"/></svg>',
@@ -69,7 +69,7 @@ export class GameView {
         <div class="layer"></div>
         <footer class="foot">
           <button class="icon ring" data-act="undo" aria-label="Undo">${ICON.undo}</button>
-          ${g.mode === 'practice' ? `<button class="btn quiet" data-act="hint">Hint</button>` : ''}
+          ${g.mode === 'practice' || g.mode === 'classic' ? `<button class="btn quiet" data-act="hint">Hint</button>` : ''}
           <button class="btn go" data-act="go"></button>
         </footer>
         <p class="toast" role="status"></p>
@@ -165,7 +165,7 @@ export class GameView {
     $('.score', this.el).textContent = this.shown;
     $('.best', this.el).classList.toggle('met', !!g.week && g.score >= g.week.target);
     $('.best', this.el).textContent = g.week ? (g.score >= g.week.target ? `Target ${g.week.target} met` : `Target ${g.week.target}`) : endless ? `${g.goal - g.meter} pts to an extra round`
-      : g.mode === 'practice' ? 'Practice' : this.hooks.best ? `${g.mode === 'daily' ? 'Best daily' : 'Best'} ${this.hooks.best}` : 'No best yet';
+      : g.hinted ? 'Not recorded' : g.mode === 'practice' ? 'Practice' : this.hooks.best ? `Best ${this.hooks.best}` : 'No best yet';
     const m = E.multiplierFor(g.streak + 1);
     $('.mult', this.el).innerHTML = `<span class="pips" aria-hidden="true">${[1, 2, 3, 4].map((n) => `<i class="${n <= g.streak ? 'on' : ''}"></i>`).join('')}</span><b class="badge">${times(m)}</b> this round`;
     $('.mult', this.el).dataset.heat = Math.min(g.streak, 3);
@@ -522,6 +522,13 @@ export class GameView {
   async hint() {
     const { choose } = await import('./planner.js');
     if (this.busy || this.dead) return;
+    if (this.g.mode === 'classic' && !this.g.hinted) {
+      const yes = await sheet({ title: 'Use hints this game?', body: '<p>You can ask as often as you like, but this game won’t count towards your best or your statistics.</p>', actions: [{ label: 'Play without', value: '', kind: 'go ready' }, { label: 'Use hints', value: 'yes', kind: 'plain' }] });
+      if (!yes || this.busy || this.dead) return;
+      this.g.hinted = true;
+      this.keep();
+      this.drawHeader();
+    }
     const p = choose(this.g, 'planner'), by = new Map();
     for (const m of p.moves) by.set(m.uid, [...(by.get(m.uid) ?? []), m]);
     const parts = [...by].map(([uid, ms]) => `${ms.sort((a, b) => a.i - b.i).map((m) => m.die.v).join(', ')} in ${BY_ID[E.cardByUid(this.g, uid).id].name}`);

@@ -1,6 +1,6 @@
 {
   "name": "dicety",
-  "version": "3.1.0",
+  "version": "4.0.0",
   "private": true,
   "type": "module",
   "description": "Play today. Plan tomorrow. A dice strategy game.",

@@ -6,7 +6,7 @@ import { availableParallelism } from 'node:os';
 import { newGame, move, confirm, turn, canTurn, has } from '../www/js/engine.js';
 import { choose } from '../www/js/planner.js';
 import { rng } from '../www/js/rng.js';
-import { CHARMS, DAYS, GROW, HOLD, newRun, dayGame, endDay, dawn, keyFor } from '../www/js/week.js';
+import { CHARMS, DAYS, GROW, HOLD, WIN, newRun, dayGame, endDay, dawn, keyFor } from '../www/js/week.js';
 
 /** Plays a day out. The planner also decides which saved dice to turn. */
 export function play(g, who, r) {
@@ -40,18 +40,9 @@ const jobs = {
   runs: ({ who, pool, from, to }) => {
     const out = [];
     for (let i = from; i < to; i++) {
-      const r = rng(`w/${i}`), run = newRun(keyFor(2027, (i % 52) + 1), `w${i}`), scores = [];
-      // Plays on after a miss, so every day gets a full spread of scores.
-      while (true) {
-        const g = play(dayGame(run), who, r);
-        scores.push(g.score);
-        const real = g.week.target;
-        g.week.target = 0;
-        if (endDay(run, g, pool) === 'won') break;
-        g.week.target = real;
-        dawn(run, run.offer[0], run.charms[Math.floor(r() * HOLD)]);
-      }
-      out.push(scores.map((s, k) => [s, run.days[k].target]));
+      const r = rng(`w/${i}`), run = newRun(keyFor(2027, (i % 52) + 1), `w${i}`);
+      while (endDay(run, play(dayGame(run), who, r), pool) !== 'done') run.offer.length ? dawn(run, run.offer[0], run.charms[Math.floor(r() * HOLD)]) : dawn(run);
+      out.push(run.scores.map((s, k) => [s, run.days[k].target]));
     }
     return out;
   },
@@ -84,12 +75,13 @@ async function main() {
   for (const [label, who, p] of [['strong, six charms', 'planner', ready], ['strong, all twelve', 'planner', all], ['simple, six charms', 'immediate', ready]]) {
     const parts = [];
     for (let i = 0; i < N; i += step) parts.push(['runs', { who, pool: p, from: i, to: Math.min(N, i + step) }]);
-    const runs = (await pool(parts)).flat(), alive = runs.map(() => true);
-    console.log(`\n${label}\nday        target  low10  mid  top10   pass  still in`);
+    const runs = (await pool(parts)).flat(), beaten = runs.map((x) => x.filter(([s, t]) => s >= t).length);
+    console.log(`\n${label}\nday        target  low10  mid  top10   pass`);
     DAYS.forEach((d, k) => {
       const s = runs.map((x) => x[k][0]).sort((a, b) => a - b), ok = runs.filter((x) => x[k][0] >= x[k][1]).length / N, t = runs.map((x) => x[k][1]);
-      runs.forEach((x, i) => { alive[i] &&= x[k][0] >= x[k][1]; });
-      console.log(d.name.padEnd(10), `${Math.min(...t)}-${Math.max(...t)}`.padStart(7), String(s[Math.floor(N * 0.1)]).padStart(6), String(s[Math.floor(N / 2)]).padStart(5), String(s[Math.floor(N * 0.9)]).padStart(6), `${(ok * 100).toFixed(0)}%`.padStart(6), `${((100 * alive.filter(Boolean).length) / N).toFixed(0)}%`.padStart(8));
+      console.log(d.name.padEnd(10), `${Math.min(...t)}-${Math.max(...t)}`.padStart(7), String(s[Math.floor(N * 0.1)]).padStart(6), String(s[Math.floor(N / 2)]).padStart(5), String(s[Math.floor(N * 0.9)]).padStart(6), `${(ok * 100).toFixed(0)}%`.padStart(6));
     });
+    const share = (n) => `${((100 * beaten.filter((b) => b >= n).length) / N).toFixed(0)}%`;
+    console.log(`weeks won (${WIN} targets): ${share(WIN)}, all seven: ${share(7)}`);
   }
 }

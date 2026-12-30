@@ -12,14 +12,14 @@ export const shiftDay = (k, by) => { const d = fromKey(k); d.setDate(d.getDate()
 export const recordKey = (g) => (g.mode === 'rush' && g.relaxed ? 'relaxed' : g.mode);
 
 /**
- * Adds a finished game exactly once (keyed by game id). Practice and tutorial
- * games never count. Only the first finished attempt at a daily counts; later
- * ones are kept beside it as replays.
- * Returns { previousBest, isBest, replay }.
+ * Adds a finished game exactly once (keyed by game id). Tutorial games and
+ * games played with hints never count. The first Long Year game finished on a
+ * date is that date's score, and keeps the streak alive.
+ * Returns { previousBest, isBest }.
  */
-export function record(stats, g) {
-  const none = { previousBest: 0, isBest: false, replay: false };
-  if (!g.over || g.mode === 'practice' || g.mode === 'tutorial') return none;
+export function record(stats, g, date = dayKey()) {
+  const none = { previousBest: 0, isBest: false };
+  if (!g.over || g.hinted || g.mode === 'practice' || g.mode === 'tutorial') return none;
   if (stats.seen.includes(g.id)) return none;
   stats.seen = [...stats.seen, g.id].slice(-50);
 
@@ -28,18 +28,8 @@ export function record(stats, g) {
   k.round = Math.max(k.round, ...g.history.map((h) => h.points ?? 0));
   k.fives += g.fives ?? 0;
   k.streak = Math.max(k.streak, g.bestStreak);
-  if (g.mode === 'week') return none;
 
-  if (g.mode === 'daily') {
-    const day = stats.days[g.date];
-    if (day) {
-      const previousBest = Math.max(day.score, day.bestReplay);
-      day.replays++;
-      day.bestReplay = Math.max(day.bestReplay, g.score);
-      return { previousBest, isBest: false, replay: true };
-    }
-    stats.days[g.date] = { score: g.score, done: g.completed, rounds: g.history.map((h) => h.done), replays: 0, bestReplay: 0 };
-  }
+  if (g.mode === 'week') stats.days[date] ??= { score: g.score };
 
   const m = (stats.modes[recordKey(g)] ??= emptyMode());
   const previousBest = m.best;
@@ -52,10 +42,10 @@ export function record(stats, g) {
   m.expired += g.expired;
   m.placed = m.placed.map((n, i) => n + g.placed[i]);
   m.log = [...m.log, g.score].slice(-100);
-  return { previousBest, isBest: g.score > previousBest, replay: false };
+  return { previousBest, isBest: g.score > previousBest };
 }
 
-/** Days in a row with a finished daily, still alive if today's is not played yet. */
+/** Days in a row with a finished Long Year game, still alive if today's is not played yet. */
 export function dailyStreak(stats, today = dayKey()) {
   let k = stats.days[today] ? today : shiftDay(today, -1), n = 0;
   while (stats.days[k]) { n++; k = shiftDay(k, -1); }
@@ -68,7 +58,7 @@ export const DICE_SETS = [
   { id: 'sage', name: 'Sage', how: 'Finish 3 games', goal: (s) => [total(s, 'games'), 3] },
   { id: 'clay', name: 'Clay', how: 'Reach the 2× multiplier', goal: (s) => [Math.max(0, ...Object.values(s.modes).map((m) => m.bestStreak)), 4] },
   { id: 'slate', name: 'Slate', how: 'Complete 60 objectives', goal: (s) => [total(s, 'done'), 60] },
-  { id: 'forest', name: 'Forest', how: 'Finish 5 daily challenges', goal: (s) => [Object.keys(s.days).length, 5] },
+  { id: 'forest', name: 'Forest', how: 'Play the Long Year on 5 days', goal: (s) => [Object.keys(s.days).length, 5] },
   { id: 'midnight', name: 'Midnight', how: 'Score 400 in Classic', goal: (s) => [s.modes.classic?.best ?? 0, 400] },
 ];
 export const unlocked = (s) => DICE_SETS.filter((d) => { const [a, b] = d.goal(s); return a >= b || s.earned?.includes(d.id); }).map((d) => d.id);

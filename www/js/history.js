@@ -1,5 +1,11 @@
 // Version history, newest first. Shown in Settings; CHANGELOG.md is written from it by `npm run changelog`.
 export const HISTORY = [
+  { v: '4.0', date: '2026-12-30', name: 'Two ways to play', notes: [
+    'The Daily and the Long Year are now one: a short game opens every day, and seven make a week.',
+    'Missing a target no longer ends the week. Beat five of the seven to win it.',
+    'Everyone gets the same dice on their first try, and you can share each day’s score.',
+    'Rush is now a clock you can switch on for Classic, and Classic has a Hint button.',
+    'Endless and Practice are gone.'] },
   { v: '3.1', date: '2026-12-29', name: 'A real year', notes: [
     'The Long Year follows the calendar: a new week opens every Monday, with its own cards and targets.',
     'A map of the year keeps your best week totals. Replay any open week with new dice.',

@@ -1,9 +1,11 @@
-// The Long Year: a run of seven days, and the charms that bend its rules.
+// The Long Year: one short game for every real day, seven to a week, and the
+// charms that bend its rules. Missing a target costs a charm, never the week.
 // Pure functions over plain objects, like the engine.
 import { newGame } from './engine.js';
 import { rng, shuffle } from './rng.js';
 
 export const HOLD = 3;        // most charms carried at once
+export const WIN = 5;         // targets beaten that win a week
 export const GROW = 5;        // points a card gains for every round it waits
 export const FIRST_YEAR = 2026;
 
@@ -29,6 +31,12 @@ export const weeksIn = (year) => numberOf(weekKey(new Date(year, 11, 28)));
 export function span(key) {
   const mon = new Date(thursday(Date.UTC(yearOf(key), 0, 4)) - 3 * DAY + (numberOf(key) - 1) * 7 * DAY);
   return [0, 6].map((n) => new Date(mon.getUTCFullYear(), mon.getUTCMonth(), mon.getUTCDate() + n));
+}
+
+/** How many of a week's days can be played: up to today this week, all of a past one. */
+export function daysOpen(key, now = new Date()) {
+  const k = weekKey(now);
+  return key < k ? 7 : key > k ? 0 : ((now.getDay() + 6) % 7) + 1;
 }
 
 /** What a week asks for: random targets and a random foggy day, the same for every player. */
@@ -71,7 +79,7 @@ export const CHARMS = [
   { id: 'second', name: 'Second Thoughts', text: 'Turn each saved die one number up or down.', how: 'Score 350 in Classic', goal: (s) => [mode(s, 'classic', 'best'), 350] },
   { id: 'big', name: 'Big Spender', text: 'Five-dice cards pay 45 more.', how: 'Finish ten 5-dice cards', goal: (s) => [s.marks?.fives ?? 0, 10] },
   { id: 'deep', name: 'Deep Pockets', text: 'Save three dice, not two.', how: 'Score 450 in Classic', goal: (s) => [mode(s, 'classic', 'best'), 450] },
-  { id: 'sunrise', name: 'Sunrise', text: 'One card starts each day half filled.', how: 'Play the Daily 3 days running (one miss forgiven)', goal: (s) => [dailyRun(s.days), 3] },
+  { id: 'sunrise', name: 'Sunrise', text: 'One card starts each day half filled.', how: 'Play the Long Year 3 days running (one miss forgiven)', goal: (s) => [dailyRun(s.days), 3] },
 ];
 export const CHARM_BY_ID = Object.fromEntries(CHARMS.map((c) => [c.id, c]));
 
@@ -80,25 +88,35 @@ export const owned = (s) => CHARMS.filter((c) => { if (!c.goal || s.charms?.incl
 
 // ── A run ──────────────────────────────────────────────────────────────────
 
-/** One attempt at a week. key fixes its cards and targets; seed gives this attempt its own dice. */
-export const newRun = (key, seed) => ({ v: 2, key, days: plan(key), seed: String(seed), day: 1, charms: [], carry: [], scores: [], offer: null, phase: 'day' });
+/**
+ * One attempt at a week. key fixes its cards and targets; seed fixes the dice
+ * and the charms on offer. Everyone's first attempt shares a seed, so scores
+ * can be compared; replays pass their own.
+ */
+export const newRun = (key, seed = `first/${key}`) => ({ v: 3, key, days: plan(key), seed: String(seed), day: 1, charms: [], carry: [], scores: [], offer: null, phase: 'day' });
 export const today = (run) => run.days[run.day - 1];
-export const unfinished = (run) => !!run && (run.phase === 'day' || run.phase === 'night');
+export const unfinished = (run) => !!run && run.phase !== 'done';
+export const hit = (run, i) => run.scores[i] != null && run.scores[i] >= run.days[i].target;
+/** Targets beaten so far. */
+export const suns = (run) => run.scores.filter((_, i) => hit(run, i)).length;
+export const totalOf = (run) => run.scores.reduce((a, b) => a + (b ?? 0), 0);
 
-/** Runs saved before weeks followed the calendar finish with the targets they started with. */
+/** Brings runs saved by earlier versions up to date. */
 export function modern(run, key = weekKey()) {
-  if (!run || run.v === 2) return run;
-  return { ...run, v: 2, key, days: plan(key).map((d, i) => ({ ...d, target: BASE[i], fog: i === 3, note: i === 6 ? d.note : i === 3 ? 'Fog hides how long each card will stay.' : '' })) };
+  if (!run || run.v === 3) return run;
+  const days = run.days ?? plan(key).map((d, i) => ({ ...d, target: BASE[i], fog: i === 3, note: i === 6 ? d.note : i === 3 ? 'Fog hides how long each card will stay.' : '' }));
+  return { ...run, v: 3, key: run.key ?? key, days, phase: run.phase === 'won' || run.phase === 'lost' ? 'done' : run.phase };
 }
 
-/** Keeps the best of every attempt at a week in stats.weeks. */
+/** Keeps the best of every attempt at a week in stats.weeks. Returns true for a better total than before. */
 export function recordWeek(stats, run) {
-  const w = ((stats.weeks ??= {})[run.key] ??= { tries: 0, wins: 0, best: 0, days: 0 });
-  const won = run.phase === 'won', total = run.scores.reduce((a, b) => a + b, 0), beat = won && total > w.best;
+  const w = ((stats.weeks ??= {})[run.key] ??= { tries: 0, wins: 0, best: 0, suns: 0 });
+  const total = totalOf(run), beat = w.tries > 0 && total > w.best;
   w.tries++;
-  w.days = Math.max(w.days, won ? 7 : run.scores.length - 1);
-  if (won) { w.wins++; w.best = Math.max(w.best, total); }
-  return beat && w.wins > 1;
+  w.suns = Math.max(w.suns ?? 0, suns(run));
+  w.best = Math.max(w.best, total);
+  if (suns(run) >= WIN) w.wins++;
+  return beat;
 }
 
 /** The game for the run's current day. */
@@ -107,15 +125,20 @@ export function dayGame(run) {
   return newGame({ mode: 'week', seed: `${run.seed}/day/${run.day}`, week: { day: run.day, rounds, target, fog, grow: GROW, deal: `year/${run.key}/${run.day}`, charms: run.charms, carry: run.carry } });
 }
 
-/** Records a finished day. Moves the run to 'night', 'won' or 'lost'. */
+/** Records a finished day. A beaten target brings a choice of charms that night. */
 export function endDay(run, g, pool) {
   if (run.phase !== 'day' || !g.over || g.week.day !== run.day) return run.phase;
   run.scores.push(g.score);
-  if (g.score < g.week.target) return (run.phase = 'lost');
-  if (run.day === DAYS.length) return (run.phase = 'won');
+  run.last = g.history.map((h) => h.done);
+  if (run.day === DAYS.length) return (run.phase = 'done');
   run.carry = g.carry;
-  run.offer = shuffle(pool.filter((id) => !run.charms.includes(id)), rng(`${run.seed}/night/${run.day}`)).slice(0, 3);
+  run.offer = g.score < g.week.target ? [] : shuffle(pool.filter((id) => !run.charms.includes(id)), rng(`${run.seed}/night/${run.day}`)).slice(0, 3);
   return (run.phase = 'night');
+}
+
+/** Leaves days unplayed, up to the day given. Saved dice are kept. */
+export function skipTo(run, day) {
+  while (run.phase === 'day' && run.day < Math.min(day, DAYS.length)) { run.scores.push(null); run.day++; }
 }
 
 /** Takes a charm (or none), swapping one out when the hand is full, and moves to the next day. */

@@ -1,5 +1,15 @@
 # Version history
 
+## 4.0 – Two ways to play
+
+30 December 2026
+
+- The Daily and the Long Year are now one: a short game opens every day, and seven make a week.
+- Missing a target no longer ends the week. Beat five of the seven to win it.
+- Everyone gets the same dice on their first try, and you can share each day’s score.
+- Rush is now a clock you can switch on for Classic, and Classic has a Hint button.
+- Endless and Practice are gone.
+
 ## 3.1 – A real year
 
 29 December 2026

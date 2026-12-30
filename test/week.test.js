@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, move, confirm, turn, canTurn, undo, saveRest, saveMax, worth, pending, legalSlots, savedCount, multiplierFor, mustUse } from '../www/js/engine.js';
 import { BY_ID, encode } from '../www/js/objectives.js';
-import { CHARMS, DAYS, HOLD, newRun, dayGame, endDay, dawn, owned, dailyRun, plan, weekKey, weeksIn, span, keyFor, modern, recordWeek } from '../www/js/week.js';
+import { CHARMS, DAYS, HOLD, newRun, dayGame, endDay, dawn, owned, dailyRun, plan, weekKey, weeksIn, span, keyFor, modern, recordWeek, daysOpen, skipTo, suns } from '../www/js/week.js';
 import { emptyStats, record } from '../www/js/stats.js';
 import { rng } from '../www/js/rng.js';
 
@@ -109,7 +109,7 @@ test('a week: targets, nights, carried dice, three charms at most', () => {
     while (!g.over) rest(g);
     if (d < 7) assert.equal(g.carry.length, saveMax(g));
     g.score = g.week.target;
-    assert.equal(endDay(run, g, pool), d < 7 ? 'night' : 'won');
+    assert.equal(endDay(run, g, pool), d < 7 ? 'night' : 'done');
     assert.equal(endDay(run, g, pool), run.phase, 'counted once');
     assert.equal(run.scores.length, d);
     if (d === 7) break;
@@ -120,17 +120,44 @@ test('a week: targets, nights, carried dice, three charms at most', () => {
     assert(dawn(run, run.offer[0], run.charms[0]));
     assert.equal(run.charms.length, Math.min(d, HOLD));
   }
-  const lost = newRun('2027-09', 'x'), g = dayGame(lost);
+  assert.equal(suns(run), 7);
+});
+
+test('a missed target costs the charm, not the week, and days can be skipped', () => {
+  const run = newRun('2027-09'), pool = owned(emptyStats()), g = dayGame(run);
   while (!g.over) rest(g);
   g.score = g.week.target - 1;
-  assert.equal(endDay(lost, g, pool), 'lost');
-  assert.equal(dawn(lost), false);
+  assert.equal(endDay(run, g, pool), 'night');
+  assert.deepEqual(run.offer, []);
+  assert.equal(dawn(run, 'net'), false);
+  assert(dawn(run));
+  assert.deepEqual([run.day, run.charms, run.carry.length], [2, [], 2]);
+  skipTo(run, 5);
+  assert.deepEqual([run.day, run.scores, suns(run)], [5, [g.score, null, null, null], 0]);
+  assert.deepEqual(dayGame(run).dice.filter((d) => d.kept).map((d) => d.v), run.carry);
+  skipTo(run, 3); assert.equal(run.day, 5);
+  skipTo(run, 99); assert.equal(run.day, 7);
+});
+
+test('days open one at a time, on the real day', () => {
+  const at = (y, m, d) => new Date(y, m - 1, d, 12);
+  assert.deepEqual([28, 29, 30, 31].map((d) => daysOpen('2026-53', at(2026, 12, d))), [1, 2, 3, 4]);
+  assert.equal(daysOpen('2026-53', at(2027, 1, 3)), 7);
+  assert.equal(daysOpen('2026-53', at(2027, 1, 4)), 7);
+  assert.equal(daysOpen('2027-01', at(2027, 1, 4)), 1);
+  assert.equal(daysOpen('2027-02', at(2027, 1, 4)), 0);
+});
+
+test('first attempts share dice, replays do not', () => {
+  const dice = (r) => JSON.stringify(dayGame(r).dice.map((d) => d.v));
+  assert.equal(dice(newRun('2027-20')), dice(newRun('2027-20')));
+  assert(new Set(['a', 'b', 'c', 'd'].map((x) => dice(newRun('2027-20', x)))).size > 1);
 });
 
 test('with only the six ready charms there are always three to choose from', () => {
   const pool = owned(emptyStats()), run = newRun('2027-10', 'p');
   assert.equal(pool.length, 6);
-  for (let d = 1; d < 7; d++) { endDay(run, { over: true, score: 999, carry: [], week: { day: d, target: 1 } }, pool); assert.equal(run.offer.length, 3); dawn(run, run.offer[0], run.charms[0]); }
+  for (let d = 1; d < 7; d++) { endDay(run, { over: true, score: 999, carry: [], history: [], week: { day: d, target: 1 } }, pool); assert.equal(run.offer.length, 3); dawn(run, run.offer[0], run.charms[0]); }
 });
 
 test('charms are earned by playing, and kept', () => {
@@ -138,7 +165,7 @@ test('charms are earned by playing, and kept', () => {
   record(s, over({ score: 350, bestStreak: 4, fives: 4 }));
   assert.deepEqual(owned(s).slice(6), ['hot', 'second']);
   record(s, over({ mode: 'week', fives: 6, history: [{ done: 1, points: 100 }] }));
-  assert.equal(s.modes.week, undefined, 'days are not games in the statistics');
+  assert.equal(s.modes.week.games, 1);
   assert.deepEqual(owned(s).slice(6), ['hot', 'owl', 'second', 'big']);
   assert.deepEqual(owned({ ...emptyStats(), charms: ['deep'] }).slice(6), ['deep']);
   const days = (...k) => dailyRun(Object.fromEntries(k.map((x) => [`2026-12-${x}`, {}])));
@@ -190,13 +217,14 @@ test('each week has its own cards and targets, and a replay changes only the dic
 });
 
 test('the best attempt at each week is kept, and older runs carry on', () => {
-  const s = emptyStats(), end = (phase, ...scores) => recordWeek(s, { key: '2027-05', phase, scores });
-  assert.equal(end('lost', 90, 100, 10), false);
-  assert.deepEqual(s.weeks['2027-05'], { tries: 1, wins: 0, best: 0, days: 2 });
-  assert.equal(end('won', 100, 100), false);
-  assert.equal(end('won', 100, 50), false);
-  assert.equal(end('won', 100, 150), true);
-  assert.deepEqual(s.weeks['2027-05'], { tries: 4, wins: 3, best: 250, days: 7 });
+  const s = emptyStats(), at = (n, score) => { const r = newRun('2027-05'); r.phase = 'done'; r.scores = r.days.map((d, i) => (i < n ? 400 + score : null)); return recordWeek(s, r); };
+  assert.equal(at(4, 0), false);
+  assert.deepEqual(s.weeks['2027-05'], { tries: 1, wins: 0, best: 1600, suns: 4 });
+  assert.equal(at(5, 10), true);
+  assert.equal(at(5, 0), false);
+  assert.deepEqual(s.weeks['2027-05'], { tries: 3, wins: 2, best: 2050, suns: 5 });
   const old = modern({ v: 1, seed: 'q', day: 2, charms: ['net'], carry: [1, 2], scores: [90], offer: null, phase: 'day' }, '2026-53');
   assert.deepEqual([old.key, old.days[1].target, old.days[3].fog, dayGame(old).dice.length], ['2026-53', 100, true, 5]);
+  const two = modern({ ...newRun('2026-52', 'z'), v: 2, phase: 'lost' });
+  assert.deepEqual([two.v, two.phase, two.key], [3, 'done', '2026-52']);
 });

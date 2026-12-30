@@ -7,9 +7,10 @@ Play today. Plan tomorrow. A dice strategy game in plain HTML, CSS, SVG and Java
 **[Play](https://brijeshgor-cpu.github.io/die-tomorrow/)** or read the **[illustrated guide](https://brijeshgor-cpu.github.io/die-tomorrow/www/guide.html)**.
 
     npm start            # serve www/ (ES modules need a server, not a double-clicked file)
-    npm test             # rules, daily determinism, records
-    npm run simulate     # 10,000 games per strategy; add "-- 10000 --mode endless" for Endless
-    node sim/rush.js     # how long Rush lasts at different thinking speeds
+    npm test             # rules, weeks, records
+    npm run simulate     # 10,000 games per strategy
+    node sim/rush.js     # how long the Rush clock lasts at different thinking speeds
+    node sim/week.js runs 104     # how hard the weeks are
     node test/browser.cjs http://localhost:3000/   # full playthroughs (needs Playwright)
 
 | Path | Role |
@@ -20,14 +21,14 @@ Play today. Plan tomorrow. A dice strategy game in plain HTML, CSS, SVG and Java
 | `www/js/history.js` | Version history shown in Settings; `npm run changelog` writes `CHANGELOG.md` from it |
 | `www/guide.html`, `www/guide/` | How-to-play guide. `test/guide-shots.cjs` retakes its screenshots after a visual change, and `test/guide.py` builds the page from them |
 | `www/js/rng.js` | Seeded randomness |
-| `www/js/planner.js` | Computer players, also used for Practice hints |
+| `www/js/planner.js` | Computer players, also used for hints |
 | `www/js/game.js`, `tutorial.js`, `screens.js` | Interface |
 | `www/js/store.js`, `stats.js` | Saving, records, milestones |
 | `sim/` | Simulator and price calculator |
 | `docs/app-store-icon-1024.png` | Square, opaque icon for an App Store listing |
 | `docs/BALANCE.md` | Simulation results and balancing changes |
 
-**Changing rules, points or the objective pool changes past and present daily puzzles.** A pinned test fails when that happens; release such changes at a day boundary. Raise `VERSION` in `www/sw.js` with every release so offline copies update, and add an entry to `history.js`.
+**Changing rules, points or the objective pool changes every week of the Long Year.** A pinned test fails when that happens; release such changes on a Monday. Raise `VERSION` in `www/sw.js` with every release so offline copies update, and add an entry to `history.js`.
 
 **GitHub Pages** serves the root of `main`; `index.html` there forwards to `www/`. Every push to `main` goes live: https://brijeshgor-cpu.github.io/die-tomorrow/
 

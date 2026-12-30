@@ -43,7 +43,7 @@ html=f'''<!DOCTYPE html>
   <div class="wrap intro">
     <div>
       <h1>How to play Dicety</h1>
-      <p class="lead">Fill cards with dice to score. Spend your dice today, or save up to two for tomorrow. You have ten rounds.</p>
+      <p class="lead">Fill cards with dice to score. Spend your dice today, or save up to two for tomorrow.</p>
       <nav aria-label="Contents"><a href="#screen">The screen</a><a href="#play">Play a round</a><a href="#save">Saving</a><a href="#streak">Multiplier</a><a href="#cards">Reading cards</a><a href="#year">The Long Year</a><a href="#tips">Tips</a><a href="#modes">Modes</a></nav>
     </div>
     <img class="icon" src="icons/icon.svg" width="200" height="200" alt="">
@@ -109,9 +109,9 @@ html=f'''<!DOCTYPE html>
 
 <section id="year" class="sy"><div class="wrap">
   <h2>The Long Year</h2>
-  <p class="lead">Seven days, each with a score to beat. You collect charms that bend the rules, and a new week opens every Monday.</p>
+  <p class="lead">One short game opens every day, with a score to beat. Beat five of the seven to win the week.</p>
   <div class="split">
-    <div class="say"><h3>Beat today to reach tomorrow</h3><p>Monday to Saturday last five rounds. Sunday lasts seven and has the highest target. The numbers in the circles are targets, and they turn gold with your score when you beat them.</p><p>Miss a target and the week ends. You can try it again straight away.</p></div>
+    <div class="say"><h3>A new day, every day</h3><p>Monday to Saturday last five rounds. Sunday lasts seven and has the highest target. The numbers in the circles are targets, and they turn gold with your score when you beat them.</p><p>Missed a day? It stays open, so you can catch up or skip ahead. Playing every day builds your streak.</p></div>
     {shot('week','Week 11 on Thursday. Monday to Wednesday are gold with their scores. Below are the target for Thursday, the dice saved last night and three charms.')}
   </div>
   <div class="split flip">
@@ -119,11 +119,11 @@ html=f'''<!DOCTYPE html>
     {shot('day','A day in progress, with the target beside the score and three charms above the cards.')}
   </div>
   <div class="split">
-    <div class="say"><h3>Choose a charm each night</h3><p>Beat the target and you’re offered three charms. The one you pick works until the week ends.</p><p>You can hold three. After that, swap one or keep what you have. While you play, tap a charm’s name to see what it does.</p></div>
+    <div class="say"><h3>Win charms at night</h3><p>Beat the target and you’re offered three charms. The one you pick works until the week ends. Miss it and you get no charm that night, but the week goes on.</p><p>You can hold three. After that, swap one or keep what you have. While you play, tap a charm’s name to see what it does.</p></div>
     {shot('night','Monday’s result with three charms on offer. The first is selected and the button says Take, then its name.')}
   </div>
   <div class="split flip">
-    <div class="say"><h3>Play the whole year</h3><p>Weeks match the calendar. Each has its own cards, targets and foggy day, the same for every player.</p><p>Tap The year to replay any week that’s open. The cards and targets stay the same, but you roll new dice. Won weeks turn gold and show your best total.</p></div>
+    <div class="say"><h3>Play the whole year</h3><p>Weeks match the calendar. Each has its own cards, targets and foggy day, the same for every player. On your first try the dice are the same too, so you can compare scores with friends.</p><p>Tap The year to replay any week that’s open, with new dice. Won weeks turn gold and show your best total.</p></div>
     {shot('year','The year map for 2027. Won weeks are gold with a total, week 11 is outlined, and later weeks are locked.')}
   </div>
   <h3>All twelve charms</h3>
@@ -144,10 +144,10 @@ html=f'''<!DOCTYPE html>
 </div></section>
 
 <section id="modes" class="s7"><div class="wrap">
-  <h2>Every way to play</h2>
+  <h2>Two ways to play</h2>
   <div class="split">
-    <dl class="say modes"><dt>Classic</dt><dd>Ten rounds. Beat your best score.</dd><dt>Daily Challenge</dt><dd>The same dice and cards for everyone, new each day.</dd><dt>Rush</dt><dd>No round limit, but the sun is setting. Finished cards buy more time. Relaxed gives you twice as long.</dd><dt>The Long Year</dt><dd>Seven days with targets and charms, and a new week every Monday. <a href="#year">How it works</a></dd><dt>Endless</dt><dd>Start with eight rounds. Completed cards earn more, and each extra round takes a little more to earn.</dd><dt>Practice</dt><dd>Like Classic, with a Hint button. Nothing is recorded.</dd></dl>
-    <div class="two">{shot('home','The home screen, with buttons for Classic, Daily Challenge, Rush, the Long Year, Endless and Practice.')}{shot('results','Results of a Classic game: 480 points, with a bar for each round.','The points from every round, at the end.')}</div>
+    <dl class="say modes"><dt>The Long Year</dt><dd>One short game a day, with targets and charms. <a href="#year">How it works</a></dd><dt>Classic</dt><dd>Ten rounds. Beat your best score. Stuck? Tap Hint for a suggested move, but that game won’t be recorded.</dd><dt>Classic with the Rush clock</dt><dd>Switch it on from the home screen. There’s no round limit, but the sun is setting, and finished cards buy more time. Relaxed gives you twice as long.</dd></dl>
+    <div class="two">{shot('home','The home screen, with buttons for the Long Year and Classic, and a switch for the Rush clock.')}{shot('results','Results of a Classic game: 480 points, with a bar for each round.','The points from every round, at the end.')}</div>
   </div>
   <p class="end"><a class="play big" href="./">Play Dicety</a></p>
 </div></section>

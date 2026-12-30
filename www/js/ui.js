@@ -102,3 +102,18 @@ export const niceDate = (d, opts = { day: 'numeric', month: 'short' }) => d.toLo
 export const clock = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 export const times = (m) => `×${m}`;
 export const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+
+/** Shares text, or copies it where there is no share sheet. */
+export async function share(text, btn) {
+  const label = btn.textContent, touch = matchMedia('(pointer: coarse)').matches;
+  if (touch && navigator.share) {
+    try { return await navigator.share({ text }); } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.textContent = 'Copied';
+    setTimeout(() => { btn.textContent = label; }, 1600);
+  } catch {
+    sheet({ title: 'Share results', body: `<p>Select and copy this text.</p><textarea readonly rows="4" aria-label="Results">${text}</textarea>`, wire: (d) => { const t = $('textarea', d); t.onfocus = () => t.select(); } });
+  }
+}

@@ -1,8 +1,8 @@
 // Screens for the Long Year: the week ahead, each night's choice, and the charms.
 import { face } from './dice.js';
 import { sound } from './sound.js';
-import { DAYS, CHARMS, CHARM_BY_ID, HOLD, GROW, FIRST_YEAR, today, owned, weekKey, keyFor, yearOf, numberOf, weeksIn, span } from './week.js';
-import { burst, setSky, $, $$, app, el, sheet, animate, say, ICON, plural } from './ui.js';
+import { DAYS, CHARMS, CHARM_BY_ID, HOLD, GROW, WIN, FIRST_YEAR, today, owned, hit, suns, totalOf, unfinished, weekKey, keyFor, yearOf, numberOf, weeksIn, span, daysOpen } from './week.js';
+import { burst, setSky, $, $$, app, el, sheet, animate, say, share, ICON, plural, niceDate } from './ui.js';
 
 const svg = (d) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ART = {
@@ -29,11 +29,12 @@ const short = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'sho
 export const weekName = (key) => `Week ${numberOf(key)}`;
 export const weekDates = (key) => span(key).map(short).join(' to ');
 
-/** The week as an arc of suns: beaten days are gold, today is up next. */
-const arc = (run) => `<ol class="arc">${run.days.map((d, i) => {
-  const score = run.scores[i], won = score >= d.target, now = i === run.day - 1 && run.phase === 'day';
-  return `<li class="${won ? 'won' : score != null ? 'missed' : now ? 'now' : ''}" style="--up:${1 - ((i - 3) / 3) ** 2}" aria-label="${d.name}: ${score != null ? `${score} points, target ${d.target}` : `target ${d.target}`}"><b>${score ?? d.target}</b><span>${d.name.slice(0, 3)}</span></li>`;
-}).join('')}</ol>`;
+/** The week as an arc of suns: beaten days are gold, today is up next, later days are still to open. */
+const arc = (run) => { const open = daysOpen(run.key); return `<ol class="arc">${run.days.map((d, i) => {
+  const score = run.scores[i], won = hit(run, i), past = i < run.scores.length, now = i === run.day - 1 && run.phase === 'day' && i < open;
+  const state = past ? (score == null ? 'skipped' : `${score} points, target ${d.target}`) : `target ${d.target}${i < open ? '' : ', not open yet'}`;
+  return `<li class="${won ? 'won' : past ? 'missed' : now ? 'now' : i < open ? 'open' : ''}" style="--up:${1 - ((i - 3) / 3) ** 2}" aria-label="${d.name}: ${state}"><b>${past ? score ?? '–' : d.target}</b><span>${d.name.slice(0, 3)}</span></li>`;
+}).join('')}</ol>`; };
 
 const listen = (root, go) => root.addEventListener('click', (e) => {
   const c = e.target.closest('[data-charm]'), a = e.target.closest('[data-act]');
@@ -41,48 +42,59 @@ const listen = (root, go) => root.addEventListener('click', (e) => {
   if (a) go(a.dataset.act);
 });
 
-/** The morning: where the week stands and what today asks. */
-export function weekScreen(run, stats, playing, other, go) {
-  const d = today(run), n = owned(stats).length, past = stats.weeks?.[run.key];
+/** The morning: where the week stands and what today asks. info: { playing, other } */
+export function weekScreen(run, stats, { playing, other }, go) {
+  const n = owned(stats).length, past = stats.weeks?.[run.key], open = daysOpen(run.key), live = run.key === weekKey();
+  const over = run.phase === 'done', wait = !over && run.day > open, d = today(run), behind = live && !over && run.day < open;
+  const best = past?.tries ? `<p>Your best try: ${past.best} points, ${past.suns ?? 0} of 7 targets.</p>` : '';
+  const saved = run.day > 1 && !over ? (run.carry.length ? `<p class="carried"><span>Dice you saved</span>${run.carry.map((v) => `<i data-set="gold">${face(v)}</i>`).join('')}</p>` : '<p>You have no saved dice, so you start with three.</p>') : '';
+  const ask = over ? `<h2>${suns(run)} of 7 targets</h2><p>${totalOf(run)} points this week. A new week opens on Monday.</p>`
+    : wait ? `<h2>${d.name} opens tomorrow</h2><p>Score <b>${d.target}</b> in ${d.rounds === 5 ? 'five' : 'seven'} rounds.${d.note ? ` ${d.note}` : ''}</p>${saved}`
+    : `<h2>${d.name}</h2><p>Score <b>${d.target}</b> in ${d.rounds === 5 ? 'five' : 'seven'} rounds.${d.note ? ` ${d.note}` : ''}</p>${saved}${behind ? `<p>Today is ${DAYS[open - 1].name}. Earlier days stay open until you play or skip them.</p>` : ''}${run.day === 1 ? best : ''}`;
   setSky(1);
   app.innerHTML = `<section class="page week">${bar(weekName(run.key), weekDates(run.key))}
     ${arc(run)}
-    <div class="ask"><h2>${d.name}</h2><p>Score <b>${d.target}</b> in ${d.rounds === 5 ? 'five' : 'seven'} rounds.${d.note ? ` ${d.note}` : ''}</p>
-      ${run.carry.length && run.day > 1 ? `<p class="carried"><span>Saved last night</span>${run.carry.map((v) => `<i data-set="gold">${face(v)}</i>`).join('')}</p>` : run.day > 1 ? '<p>You saved nothing last night, so you start with three dice.</p>' : ''}
-      ${run.day === 1 && past?.tries ? `<p>${past.wins ? `Your best week so far is ${past.best} points.` : `Your best try got through ${plural(past.days, 'day')}.`}</p>` : ''}</div>
-    ${run.day === 1 ? `<ul class="ways"><li>Beat each day’s target to reach the next.</li><li>Choose a charm every night. It bends the rules until the week ends.</li><li>Dice you save on the last round are yours in the morning.</li><li>Cards grow by ${GROW} points for every round they wait.</li><li>Play it as often as you like. The cards and targets stay, and the dice change.</li></ul>`
-      : `<h2>Your charms</h2>${run.charms.length ? `<ul class="held">${run.charms.map((id) => `<li>${icon(id)}<div><b>${CHARM_BY_ID[id].name}</b>${CHARM_BY_ID[id].text}</div></li>`).join('')}</ul>` : '<p class="note">None this week.</p>'}`}
-    <div class="actions"><button class="btn go ready" data-act="play">${playing ? 'Continue' : 'Play'} ${d.name}</button>
+    <div class="ask">${ask}</div>
+    ${run.day === 1 ? `<ul class="ways"><li>One short game opens each day. Beat ${WIN} of the 7 targets to win the week.</li><li>Beat a target and you choose a charm that night. It bends the rules for the rest of the week.</li><li>Dice you save on the last round are there in the morning.</li><li>Cards grow by ${GROW} points for every round they wait.</li></ul>`
+      : over ? '' : `<h2>Your charms</h2>${run.charms.length ? `<ul class="held">${run.charms.map((id) => `<li>${icon(id)}<div><b>${CHARM_BY_ID[id].name}</b>${CHARM_BY_ID[id].text}</div></li>`).join('')}</ul>` : '<p class="note">None yet. Beat a target to choose one.</p>'}`}
+    <div class="actions">${over ? `<button class="btn go ready" data-act="again">Replay ${weekName(run.key).toLowerCase()}</button>` : wait ? '<button class="btn go ready" data-act="classic">Play Classic</button>' : `<button class="btn go ready" data-act="play">${playing ? 'Continue' : 'Play'} ${d.name}</button>`}
       <div class="pair"><button class="btn plain" data-act="year">The year</button><button class="btn plain" data-act="charms"><span>Charms</span><small>${n} of ${CHARMS.length}</small></button></div>
+      ${behind && !playing ? `<button class="link" data-act="skip">Skip to ${DAYS[open - 1].name}</button>` : ''}
       ${other ? `<button class="link" data-act="other">Finish ${weekName(other.key).toLowerCase()} (${today(other).name})</button>` : ''}
-      ${run.day > 1 || playing ? '<button class="link" data-act="restart">Start the week again</button>' : ''}</div>
+      ${!over && (run.day > 1 || playing) ? '<button class="link" data-act="restart">Start the week again</button>' : ''}</div>
   </section>`;
   listen($('.week'), go);
 }
 
-const plus = (names) => (names.length ? `<p class="unlock">${names.map((id) => icon(id)).join('')}<span>${new Intl.ListFormat('en-GB').format(names.map((id) => CHARM_BY_ID[id].name))} earned. ${names.length > 1 ? 'They can' : 'It can'} turn up at night in the Long Year.</span></p>` : '');
+const plus = (names) => (names.length ? `<p class="unlock">${names.map((id) => icon(id)).join('')}<span>${new Intl.ListFormat('en-GB').format(names.map((id) => CHARM_BY_ID[id].name))} earned. ${names.length > 1 ? 'They can' : 'It can'} turn up when you beat a target in the Long Year.</span></p>` : '');
 export const charmsEarned = plus;
 
-/** After a day: the result, then tonight's choice or the end of the week. */
-export function dayEnd(run, earned, best, go) {
+const shareDay = (run, i) => {
+  const d = run.days[i], date = new Date(span(run.key)[0]);
+  date.setDate(date.getDate() + i);
+  return `Dicety, ${niceDate(date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}\n${run.scores[i]} points, target ${d.target} ${hit(run, i) ? 'beaten ☀️' : 'missed'}\n${(run.last ?? []).map((n) => (n > 1 ? '🟢' : n ? '🟩' : '⬜')).join('')}`;
+};
+
+/** After a day: the result, then tonight's choice or the end of the week. extra: { earned, dice, best } */
+export function dayEnd(run, { earned = [], dice = '', best = false }, go) {
   const i = run.scores.length - 1, d = run.days[i], score = run.scores[i], gap = score - d.target;
-  const { phase } = run, full = run.charms.length >= HOLD, total = run.scores.reduce((a, b) => a + b, 0);
-  setSky(phase === 'won' ? 0 : 4);
-  const head = phase === 'won' ? 'You made it through the week!' : phase === 'lost' ? `${-gap} short of ${d.target}. The week ends here.` : gap ? `Target beaten by ${gap}` : 'Target met exactly';
-  app.innerHTML = `<section class="results night ${phase === 'won' ? 'isbest' : ''}">
+  const done = !unfinished(run), n = suns(run), won = done && n >= WIN, pick = !done && run.offer.length > 0, full = run.charms.length >= HOLD, next = run.days[i + 1];
+  setSky(won ? 0 : 4);
+  const head = gap < 0 ? `${-gap} short of ${d.target}` : gap ? `Target beaten by ${gap}` : 'Target met exactly';
+  app.innerHTML = `<section class="results night ${won ? 'isbest' : ''}">
     <div class="sunbox"><i class="sun" aria-hidden="true"></i><p class="r-mode">${d.name}</p><output class="score final">${score}</output><p class="compare">${head}</p></div>
-    ${phase === 'night' ? '' : arc(run)}
-    ${plus(earned)}
-    ${phase === 'night' ? `<div class="pickbox"><h2>${full ? 'Swap a charm tonight?' : 'Choose a charm'}</h2>
+    ${pick ? '' : arc(run)}
+    ${dice}${plus(earned)}
+    ${pick ? `<div class="pickbox"><h2>${full ? 'Swap a charm tonight?' : 'Choose a charm'}</h2>
       <div class="offer" role="group" aria-label="Charms on offer">${run.offer.map((id) => `<button data-take="${id}" aria-pressed="false">${icon(id)}<span><b>${CHARM_BY_ID[id].name}</b>${CHARM_BY_ID[id].text}</span></button>`).join('')}</div>
       ${full ? `<div class="drop" hidden><p>Give up which one?</p><div class="offer">${run.charms.map((id) => `<button data-drop="${id}" aria-pressed="false">${icon(id)}<span><b>${CHARM_BY_ID[id].name}</b>${CHARM_BY_ID[id].text}</span></button>`).join('')}</div></div>` : ''}</div>`
-      : phase === 'won' ? `<p class="summary">${total} points in seven days.${best ? ' That’s your best for this week.' : ''} ${run.key === weekKey() ? 'A new week starts on Monday.' : 'You can replay it for a higher total.'}</p>`
-      : `<p class="summary">${i ? `You got through ${plural(i, 'day')}.` : 'Mondays are hard.'} Try again: the cards and targets stay the same, but you’ll roll new dice.</p>`}
-    <div class="actions">${phase === 'night' ? `<button class="btn go" data-act="dawn" aria-disabled="true">Pick one to continue</button>${full ? '<button class="btn plain" data-act="keep">Keep what I have</button>' : ''}`
-      : `<button class="btn go ready" data-act="again">${phase === 'won' ? `Replay ${weekName(run.key).toLowerCase()}` : `Try ${weekName(run.key).toLowerCase()} again`}</button><div class="pair"><button class="btn plain" data-act="year">The year</button><button class="btn plain" data-act="home">Return Home</button></div>`}</div>
+      : done ? `<p class="summary">${won ? `<b>You won the week</b>, with ${n} of 7 targets` : `You beat ${n} of 7 targets. ${WIN} wins the week`} and ${totalOf(run)} points.${best ? ' That’s your best for this week.' : ''} ${run.key === weekKey() ? 'A new week opens on Monday.' : ''}</p>`
+      : `<p class="summary">No charm tonight, but the week goes on. ${next.name} asks for ${next.target}.</p>`}
+    <div class="actions">${pick ? `<button class="btn go" data-act="dawn" aria-disabled="true">Pick one to continue</button>${full ? '<button class="btn plain" data-act="keep">Keep what I have</button>' : ''}<button class="link" data-act="share">Share this score</button>`
+      : `${done ? `<button class="btn go ready" data-act="again">Replay ${weekName(run.key).toLowerCase()}</button>` : '<button class="btn go ready" data-act="keep">Continue</button>'}<div class="pair"><button class="btn plain" data-act="share">Share Results</button>${done ? '<button class="btn plain" data-act="year">The year</button>' : '<button class="btn plain" data-act="home">Return Home</button>'}</div>${done ? '<button class="link" data-act="home">Return Home</button>' : ''}`}</div>
   </section>`;
   const root = $('.night');
-  if (phase === 'won') { sound.best(); [250, 650, 1050].forEach((ms) => setTimeout(() => root.isConnected && burst(root, $('.final', root), 26), ms)); }
+  if (won) { sound.best(); [250, 650, 1050].forEach((ms) => setTimeout(() => root.isConnected && burst(root, $('.final', root), 26), ms)); }
   let take = null, drop = null;
   const press = (kind, id) => $$(`[data-${kind}]`, root).forEach((b) => b.setAttribute('aria-pressed', b.dataset[kind] === id));
   root.addEventListener('click', (e) => {
@@ -97,6 +109,7 @@ export function dayEnd(run, earned, best, go) {
       if (t && full && !drop) $('.drop', root).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       return;
     }
+    if (a === 'share') return share(shareDay(run, i), e.target.closest('[data-act]'));
     if (a === 'dawn') { if (take && (!full || drop)) go('dawn', take, drop); return; }
     if (a) go(a);
   });
@@ -104,16 +117,17 @@ export function dayEnd(run, earned, best, go) {
 }
 
 /** Every week of a year: gold when won, open up to this week, locked after it. */
-export function yearScreen(year, stats, run, go) {
+export function yearScreen(year, stats, runs, go) {
   const now = weekKey(), total = weeksIn(year), keys = Array.from({ length: total }, (_, i) => keyFor(year, i + 1));
   const won = keys.filter((k) => stats.weeks?.[k]?.wins).length;
   setSky(0);
   app.innerHTML = `<section class="page year">${bar('The Long Year', `${year}, ${won} of ${total} won`)}
     <ol class="weeks">${keys.map((k) => {
-      const w = stats.weeks?.[k], shut = k > now, on = run?.key === k, state = shut ? 'opens later' : w?.wins ? `won, best ${w.best}` : on ? 'in progress' : w ? `${plural(w.days, 'day')} done` : 'not played';
-      return `<li><button data-week="${k}" class="${w?.wins ? 'won' : on || w ? 'tried' : ''}" ${k === now ? 'aria-current="date"' : ''} ${shut ? 'disabled' : ''} aria-label="${weekName(k)}, ${weekDates(k)}, ${state}"><b>${numberOf(k)}</b><span>${w?.wins ? w.best : shut ? '' : w || on ? `${on ? run.scores.length : w.days}/7` : ''}</span></button></li>`;
+      const w = stats.weeks?.[k], shut = k > now, on = unfinished(runs[k]) && runs[k].scores.length, got = Math.max(w?.suns ?? 0, on ? suns(runs[k]) : 0);
+      const state = shut ? 'opens later' : w?.wins ? `won, best ${w.best}` : on ? `in progress, ${got} of 7 targets` : w ? `${got} of 7 targets` : 'not played';
+      return `<li><button data-week="${k}" class="${w?.wins ? 'won' : on || w ? 'tried' : ''}" ${k === now ? 'aria-current="date"' : ''} ${shut ? 'disabled' : ''} aria-label="${weekName(k)}, ${weekDates(k)}, ${state}"><b>${numberOf(k)}</b><span>${w?.wins ? w.best : shut ? '' : w || on ? `${got}/7` : ''}</span></button></li>`;
     }).join('')}</ol>
-    <p class="note">A new week opens every Monday. Play or replay any week that’s open.</p>
+    <p class="note">A new week opens every Monday. Beat ${WIN} of 7 targets to turn it gold. Play or replay any week that’s open.</p>
     <div class="actions">${year < yearOf(now) ? `<button class="link" data-year="${year + 1}">See ${year + 1}</button>` : ''}${year > FIRST_YEAR ? `<button class="link" data-year="${year - 1}">See ${year - 1}</button>` : ''}</div>
   </section>`;
   $('.year').addEventListener('click', (e) => {

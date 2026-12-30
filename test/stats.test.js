@@ -9,27 +9,27 @@ test('a game is recorded once', () => {
   assert.equal(record(s, g).isBest, true);
   record(s, g);
   assert.equal(s.modes.classic.games, 1);
-  assert.deepEqual(record(s, over({ score: 90 })), { previousBest: 100, isBest: false, replay: false });
+  assert.deepEqual(record(s, over({ score: 90 })), { previousBest: 100, isBest: false });
 });
 
-test('practice, tutorial and unfinished games change nothing', () => {
+test('games with hints, tutorial and unfinished games change nothing', () => {
   const s = emptyStats();
-  for (const o of [{ mode: 'practice' }, { mode: 'tutorial' }, { over: false }]) record(s, over(o));
+  for (const o of [{ hinted: true }, { mode: 'practice' }, { mode: 'tutorial' }, { over: false }]) record(s, over(o));
   assert.deepEqual(s, emptyStats());
 });
 
-test('daily keeps the first attempt apart from replays', () => {
+test('the first Long Year game on a date is that date’s score', () => {
   const s = emptyStats(), date = '2026-12-28';
-  record(s, over({ mode: 'daily', date, score: 200 }));
-  assert.equal(record(s, over({ mode: 'daily', date, score: 500 })).replay, true);
-  assert.equal(s.days[date].score, 200);
-  assert.equal(s.days[date].bestReplay, 500);
-  assert.equal(s.modes.daily.best, 200);
+  record(s, over({ mode: 'week', score: 200 }), date);
+  record(s, over({ mode: 'week', score: 500 }), date);
+  record(s, over({ score: 700 }), '2026-12-29');
+  assert.deepEqual(s.days, { [date]: { score: 200 } });
+  assert.equal(s.modes.week.best, 500);
 });
 
-test('daily streak spans months and survives until tomorrow is missed', () => {
+test('day streak spans months and survives until tomorrow is missed', () => {
   const s = emptyStats();
-  for (const date of ['2026-12-30', '2026-12-31', '2027-01-01']) record(s, over({ mode: 'daily', date }));
+  for (const date of ['2026-12-30', '2026-12-31', '2027-01-01']) record(s, over({ mode: 'week' }), date);
   assert.equal(dailyStreak(s, '2027-01-01'), 3);
   assert.equal(dailyStreak(s, '2027-01-02'), 3);
   assert.equal(dailyStreak(s, '2027-01-03'), 0);

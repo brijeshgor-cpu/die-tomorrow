@@ -148,9 +148,9 @@ const errors = [];
       await p.evaluate(async () => {
         const E = await import('./js/engine.js');
         const cards = ['multiply', 'highroad', 'prime', 'valley', 'checker', 'lucky'].map((id) => ({ id, life: id === 'highroad' ? 1 : 3 }));
-        const g = E.newGame({ mode: 'practice', seed: 'x', script: { rolls: [[3, 1, 1, 2, 5]], total: 10, cards } });
+        const g = E.newGame({ mode: 'classic', seed: 'x', script: { rolls: [[3, 1, 1, 2, 5]], total: 10, cards } });
         g.id = 'rules';
-        localStorage['die-tomorrow.games'] = JSON.stringify({ active: 'practice', by: { practice: g } });
+        localStorage['die-tomorrow.games'] = JSON.stringify({ active: 'classic', by: { classic: g } });
       });
       await p.reload(); await p.waitForTimeout(300);
       const road = p.locator('.card', { hasText: 'High Road' });
@@ -168,7 +168,8 @@ const errors = [];
 
     run('rush', async () => {
       const p = await open(390, 745, { taught: true });
-      await p.tap('[data-go=rush]'); await settle(p); await shot(p, 'rush-intro');
+      await p.tap('[data-clock]'); await shot(p, 'rush-switch');
+      await p.tap('[data-go=classic]'); await settle(p); await shot(p, 'rush-intro');
       await p.tap('[data-close=normal]'); await p.waitForTimeout(1300);
       assert.equal((await active(p)).relaxed, false);
       for (let i = 0; i < 3; i++) await round(p);
@@ -204,94 +205,135 @@ const errors = [];
       await p.tap('[data-go=stats]'); await p.tap('[data-mode=rush]'); await p.waitForTimeout(200); await shot(p, 'rush-stats');
     }),
 
-    // A whole week with every charm unlocked, then a lost one.
+    // A week lived day by day, with every charm unlocked.
     run('week', async () => {
-      const p = await open(390, 745, { taught: true, motion: 'off' });
-      const run = () => store(p, 'week');
-      await p.clock.setFixedTime(new Date(2026, 11, 29, 12)); await p.reload();
-      assert((await p.textContent('[data-go=week]')).includes('Week 53, 28 Dec to 3 Jan'));
-      await shot(p, 'w-home');
-      await p.tap('[data-go=week]'); await shot(p, 'w-monday');
-      await p.tap('[data-act=charms]'); await shot(p, 'w-book');
+      const p = await open(390, 745, { taught: true, motion: 'off' }), K = '2026-53';
+      const runs = () => store(p, 'runs'), run = async (k = K) => (await runs())[k];
+      const day = async (y, m, d) => { await p.clock.setFixedTime(new Date(y, m - 1, d, 12)); await p.reload(); await p.waitForTimeout(150); };
+      const button = () => p.textContent('[data-go=week]');
+      await day(2026, 12, 28);
+      assert((await button()).startsWith('Play MondayThe Long Year, week 53'), await button()); await shot(p, 'm-home');
+      await p.tap('[data-go=week]'); await shot(p, 'm-monday');
+      await p.tap('[data-act=charms]');
       assert.equal(await p.locator('.held li').count(), 12);
       assert.equal(await p.locator('.held .locked').count(), 6);
-      await p.tap('[data-act=back]');
+      await p.tap('[data-act=back]'); await p.tap('[data-act=back]');
+      assert.equal(await runs(), null, 'looking starts nothing');
       await p.evaluate(() => { localStorage['die-tomorrow.stats'] = JSON.stringify({ v: 2, modes: {}, days: {}, seen: [], earned: [], charms: ['hot', 'owl', 'second', 'big', 'deep', 'sunrise'] }); });
-      await p.reload();
-      await p.tap('[data-go=week]');
       const want = ['second', 'deep', 'early'];
       for (let d = 1; d <= 7; d++) {
-        if (d > 1) assert.equal((await run()).day, d);
-        const fog = d > 1 && (await run()).days[d - 1].fog;
-        if (d === 3) await shot(p, 'w-wednesday');
-        // Choose what tonight offers, so the awkward charms get tried together.
-        if (d > 1 && d < 4) await p.evaluate(([d, w]) => { const k = 'die-tomorrow.week', r = JSON.parse(localStorage[k]); r.charms = w.slice(0, d - 1); localStorage[k] = JSON.stringify(r); }, [d, want]);
-        await p.reload(); await p.tap('[data-go=week]');
+        await day(2026, 12, 27 + d);
+        if (d > 1 && d < 5) await p.evaluate(([k, c]) => { const r = JSON.parse(localStorage['die-tomorrow.runs']); r[k].charms = c; localStorage['die-tomorrow.runs'] = JSON.stringify(r); }, [K, want.slice(0, d - 1)]);
+        await p.reload();
+        await p.tap('[data-go=week]'); if (d === 3) await shot(p, 'm-wednesday');
         await p.tap('[data-act=play]'); await p.waitForTimeout(250);
-        if (fog) await shot(p, 'w-fog');
+        const fog = (await run()).days[d - 1].fog;
         if (fog) assert(!/\d rounds|Last/.test(await p.textContent('.board')), 'fog hides the rounds left');
         for (let i = 0; i < (d === 7 ? 7 : 5); i++) {
-          if (d > 1 && i === 1) {
-            const kept = p.locator('.die.kept');
-            if (await kept.count()) {
-              await kept.first().tap(); await p.waitForTimeout(60);
-              const id = await kept.first().getAttribute('data-die'), val = async () => (await active(p)).dice.find((x) => x.id === Number(id)).v, was = await val();
-              const by = was < 6 ? 1 : -1;
-              if (d === 4) await shot(p, 'w-turn');
-              await p.tap(`[data-turn="${by}"]`);
-              assert.equal(await val(), was + by);
-              await p.tap('[data-act=undo]');
-              assert.equal(await val(), was);
-              if (await p.locator('.die.sel').count()) await kept.first().tap();
-            }
+          const kept = p.locator('.die.kept'), has = (await active(p)).charms.includes('second');
+          if (has && i === 1 && await kept.count()) {
+            await kept.first().tap(); await p.waitForTimeout(60);
+            const id = await kept.first().getAttribute('data-die'), val = async () => (await active(p)).dice.find((x) => x.id === Number(id)).v, was = await val(), by = was < 6 ? 1 : -1;
+            await p.tap(`[data-turn="${by}"]`);
+            assert.equal(await val(), was + by);
+            await p.tap('[data-act=undo]');
+            assert.equal(await val(), was);
+            if (await p.locator('.die.sel').count()) await kept.first().tap();
           }
           if (d === 2 && i === 2) { await p.reload(); await p.waitForTimeout(250); assert.equal((await active(p)).round, 3, 'comes back mid-day'); }
-          // Reach the target whatever the dice say.
-          if (i === 1) { await p.evaluate(() => { const k = 'die-tomorrow.games', s = JSON.parse(localStorage[k]); s.by.week.score = s.by.week.week.target; localStorage[k] = JSON.stringify(s); }); await p.reload(); await p.waitForTimeout(250); }
-          if (i === 4 && d === 5) await shot(p, 'w-friday');
+          // Reach the target, or miss it on Thursday, whatever the dice say.
+          if (i === (d === 7 ? 6 : 4)) { await p.evaluate(([k, d]) => { const s = JSON.parse(localStorage['die-tomorrow.games']), g = s.by[`week/${k}`]; g.score = d === 4 ? -900 : g.week.target; localStorage['die-tomorrow.games'] = JSON.stringify(s); }, [K, d]); await p.reload(); await p.waitForTimeout(250); }
           await round(p);
         }
+        await p.waitForSelector('.night');
         const r = await run();
+        assert.equal(r.scores.length, d);
         if (d === 7) break;
         assert.equal(r.phase, 'night');
-        await p.waitForSelector('.night');
-        if (d === 1 || d === 4) await shot(p, `w-night${d}`);
-        assert.equal(await p.locator('[data-take]').count(), 3);
-        await p.locator('[data-take]').nth(0).tap();
-        if (r.charms.length === 3) { assert.equal(await p.locator('.go.ready').count(), 0); await p.locator('[data-drop]').nth(1).tap(); await shot(p, 'w-swap'); }
-        await p.tap('[data-act=dawn]');
+        if (d === 4) {
+          await shot(p, 'm-missed'); assert.equal(await p.locator('[data-take]').count(), 0);
+          await p.tap('[data-act=keep]');
+        } else {
+          if (d === 1) await shot(p, 'm-night');
+          assert.equal(await p.locator('[data-take]').count(), 3);
+          await p.locator('[data-take]').nth(0).tap();
+          if (r.charms.length === 3) { assert.equal(await p.locator('.go.ready').count(), 0); await p.locator('[data-drop]').nth(1).tap(); }
+          await p.tap('[data-act=dawn]');
+        }
+        // Tomorrow is not open yet.
+        assert.equal(await p.locator('[data-act=play]').count(), 0); if (d === 2) await shot(p, 'm-wait');
+        await p.tap('[data-act=back]');
+        assert((await button()).includes('opens tomorrow'), await button()); if (d === 2) await shot(p, 'm-home2');
       }
-      await p.waitForSelector('.isbest'); await shot(p, 'w-won');
-      assert.equal((await run()).phase, 'won');
-      const total = (await run()).scores.reduce((a, b) => a + b, 0);
-      assert.deepEqual((await store(p, 'stats')).weeks, { '2026-53': { tries: 1, wins: 1, best: total, days: 7 } });
-      await p.tap('[data-act=year]'); await shot(p, 'w-year');
-      assert.equal(await p.locator('[data-week]').count(), 53);
-      assert.equal(await p.textContent('[data-week="2026-53"] span'), String(total));
-      await p.tap('[data-act=back]'); await p.tap('[data-act=back]');
-      assert((await p.textContent('[data-go=week]')).endsWith('Won'));
-      await p.tap('[data-go=week]'); await shot(p, 'w-replay');
+      await shot(p, 'm-won');
+      const r = await run(), total = r.scores.reduce((a, b) => a + b, 0), s = await store(p, 'stats');
+      assert.equal(r.phase, 'done');
+      assert.deepEqual(s.weeks, { [K]: { tries: 1, wins: 1, best: total, suns: 6 } });
+      assert.equal(Object.keys(s.days).length, 7); assert.equal(s.modes.week.games, 7);
+      await p.tap('.link[data-act=home]');
+      assert((await button()).startsWith('Week 53 done'), await button());
+      await p.tap('[data-go=week]'); await shot(p, 'm-done');
+      await p.tap('[data-act=year]'); await shot(p, 'm-year');
+      assert.equal(await p.locator('.weeks .won').count(), 1);
+      await p.tap('[data-act=back]'); await p.tap('[data-act=again]');
+      assert.equal(await p.locator('[data-act=play]').count(), 1);
       await p.tap('[data-act=play]'); await p.waitForTimeout(200);
       for (let i = 0; i < 5; i++) await round(p, 'random');
-      await p.waitForSelector('.night'); await shot(p, 'w-lost');
-      const end = await run();
-      assert.equal(end.phase, end.scores[0] >= end.days[0].target ? 'night' : 'lost');
-      // The next Monday brings week 1, with last year's weeks still open and an unfinished week still there.
-      await p.evaluate(() => { const k = 'die-tomorrow.week', r = JSON.parse(localStorage[k]); Object.assign(r, { phase: 'day', day: 3, scores: [90, 90], carry: [2, 5] }); localStorage[k] = JSON.stringify(r); });
-      await p.clock.setFixedTime(new Date(2027, 0, 4, 9)); await p.reload();
-      assert((await p.textContent('[data-go=week]')).includes('Week 1, 4 Jan to 10 Jan'));
-      assert((await p.textContent('[data-go=week]')).endsWith('New'));
-      await p.tap('[data-go=week]'); await shot(p, 'w-newweek');
-      await p.tap('[data-act=play]'); await shot(p, 'w-leave'); await p.tap('.sheet .go');
-      assert.equal((await run()).key, '2026-53', 'kept');
-      await p.tap('[data-act=year]');
+      await p.waitForSelector('.night');
+
+      // Next Wednesday: a new week, two days behind, and the old one can still be finished.
+      await day(2027, 1, 6);
+      assert((await button()).startsWith('Play MondayWeek 1, 3 days to play'), await button()); await shot(p, 'm-behind-home');
+      await p.tap('[data-go=week]'); await shot(p, 'm-behind');
+      await p.tap('[data-act=skip]');
+      assert.deepEqual((await run('2027-01')).scores, [null, null]);
+      assert((await p.textContent('.ask')).startsWith('Wednesday')); await shot(p, 'm-skipped');
+      await p.tap('[data-act=play]'); await p.waitForTimeout(200); await round(p);
+      await p.tap('[data-act=pause]'); await p.tap('[data-close=home]');
+      assert((await button()).startsWith('Continue Wednesday'), await button());
+      await p.tap('[data-go=week]'); await p.tap('[data-act=year]');
       assert.equal(await p.locator('[data-week]:enabled').count(), 1);
-      await p.tap('[data-year="2026"]'); await p.tap('[data-week="2026-10"]');
-      assert((await p.textContent('.bar')).includes('Week 10'));
-      await p.tap('[data-act=other]'); assert((await p.textContent('.ask')).includes('Wednesday'));
-      await p.tap('[data-act=back]'); await p.tap('[data-go=week]');
-      await p.tap('[data-act=play]'); await p.tap('.sheet .plain'); await p.waitForTimeout(200);
-      assert.equal((await run()).key, '2027-01');
+      await p.tap('[data-year="2026"]'); await p.tap(`[data-week="${K}"]`); await p.waitForTimeout(100);
+      if (await p.locator('.night').count()) { if (await p.locator('[data-take]').count()) { await p.locator('[data-take]').first().tap(); await p.tap('[data-act=dawn]'); } else await p.tap('[data-act=keep]'); }
+      assert((await p.textContent('.ask')).startsWith('Tuesday')); assert.equal(await p.locator('[data-act=play]').count(), 1, 'every day of a past week is open');
+      await p.tap('[data-act=restart]'); await p.tap('.sheet .plain'); await p.waitForTimeout(100);
+      assert.equal((await run()), undefined); assert.equal((await store(p, 'stats')).weeks[K].tries, 2);
+      assert.equal((await run('2027-01')).scores.length, 2, 'the current week is untouched');
+    }),
+
+    // What earlier versions saved must carry on.
+    run('older', async () => {
+      const p = await open(390, 745, { taught: true, motion: 'off' });
+      await p.clock.setFixedTime(new Date(2026, 11, 30, 12));
+      await p.evaluate(async () => {
+        const { newGame } = await import('./js/engine.js');
+        const g = { ...newGame({ mode: 'week', seed: 'old/day/2', week: { day: 2, rounds: 5, target: 100, fog: false, grow: 5, charms: ['net'], carry: [3, 4] } }), id: 'x' };
+        localStorage['die-tomorrow.week'] = JSON.stringify({ v: 1, seed: 'old', day: 2, charms: ['net'], carry: [3, 4], scores: [120], offer: null, phase: 'day' });
+        localStorage['die-tomorrow.games'] = JSON.stringify({ active: 'daily', by: { week: g, daily: { ...newGame({ mode: 'daily', seed: 'd' }), id: 'y' } } });
+        localStorage['die-tomorrow.stats'] = JSON.stringify({ v: 2, modes: {}, days: { '2026-12-28': { score: 300, done: 5, rounds: [], replays: 0, bestReplay: 0 }, '2026-12-29': { score: 310 } }, seen: [], earned: [], week: { runs: 1, wins: 0 } });
+      });
+      await p.reload();
+      const b = await p.textContent('[data-go=week]');
+      assert(b.startsWith('Continue Tuesday') && b.includes('2-day streak'), b);
+      await p.tap('[data-go=week]'); await p.tap('[data-act=play]'); await p.waitForTimeout(200);
+      for (let i = 0; i < 5; i++) await round(p);
+      await p.waitForSelector('.night');
+      assert.equal((await store(p, 'runs'))['2026-53'].scores.length, 2);
+      assert.equal(Object.keys((await store(p, 'stats')).days).length, 3);
+    }),
+
+    // Asking for a hint in Classic keeps the game out of the records.
+    run('hint', async () => {
+      const p = await open(390, 745, { taught: true, motion: 'off' });
+      await p.tap('[data-go=classic]'); await p.waitForTimeout(200);
+      await p.tap('[data-act=hint]'); await p.waitForTimeout(150); await shot(p, 'm-hint'); await p.tap('.sheet .go');
+      assert(!(await active(p)).hinted);
+      await p.tap('[data-act=hint]'); await p.tap('.sheet .plain'); await p.waitForTimeout(300);
+      assert(/^(Try|Save)/.test(await p.textContent('.toast'))); await shot(p, 'm-hinted');
+      for (let i = 0; i < 10; i++) await round(p);
+      await p.waitForSelector('.results');
+      assert.equal(await p.textContent('.compare'), 'You used a hint, so this isn’t recorded');
+      assert.deepEqual((await store(p, 'stats')).modes, {});
     }),
 
     run('guide', async () => {
@@ -310,39 +352,21 @@ const errors = [];
       await p.tap('[data-go=settings]'); await p.locator('[data-history]').scrollIntoViewIfNeeded(); await shot(p, 'settings2');
       assert(await p.locator('.about img').evaluate((i) => i.complete && i.naturalWidth > 0), 'icon loads');
       await p.tap('[data-history]'); await p.waitForTimeout(200); await shot(p, 'history');
-      assert.equal(await p.locator('.history section').count(), 15);
+      assert.equal(await p.locator('.history section').count(), 16);
       await p.locator('.history [data-close]').tap(); await p.waitForSelector('.history', { state: 'detached' });
       assert.equal(await p.locator('dialog').count(), 1, 'returns to Settings');
     }),
 
-    run('daily', async () => {
-      const one = await open(390, 745, { taught: true, motion: 'off' }), two = await open(1024, 768, { taught: true, theme: 'dark', motion: 'off' });
-      const play = async (p, who) => { await p.click('[data-go=daily]'); await p.waitForTimeout(200); const g = await active(p); if (who) for (let i = 0; i < 10; i++) await round(p, who); return g; };
-      const [a, c] = [await play(one, 'streak'), await play(two)];
-      for (const k of ['dice', 'board', 'deck', 'seed']) assert.deepEqual(a[k], c[k], k);
-      await shot(two, 'ipad');
-      await one.waitForTimeout(500);
-      const first = (await store(one, 'stats')).days[a.date].score;
-      await one.click('[data-go=again]'); await one.waitForTimeout(200);
-      for (let i = 0; i < 10; i++) await round(one, 'random');
-      await one.waitForTimeout(400);
-      const s = await store(one, 'stats');
-      assert.equal(s.days[a.date].score, first); assert.equal(s.days[a.date].replays, 1); assert.equal(s.modes.daily.games, 1);
-      await one.click('[data-go=home]'); await one.click('[data-go=stats]'); await one.click('[data-mode=daily]'); await shot(one, 'stats');
-      // First attempt offers no restart.
-      await two.click('[data-act=pause]'); assert.equal(await two.locator('[data-close=restart]').count(), 0); await shot(two, 'pause');
-    }),
-
     run('keyboard', async () => {
       const p = await open(1280, 800, { taught: true, motion: 'off' }, { hasTouch: false });
-      await p.click('[data-go=practice]'); await p.waitForTimeout(300);
+      await p.click('[data-go=classic]'); await p.waitForTimeout(300);
       await p.keyboard.press('1');
       assert(await p.evaluate(() => document.activeElement.matches('.slot.can, .keep.can')));
       await p.keyboard.press('ArrowRight'); await p.keyboard.press('Enter');
       assert.notEqual((await active(p)).dice[0].loc.at, 'hand');
       await p.keyboard.press('u');
       for (const [n, k] of [['1', 'w'], ['2', 'w'], ['3', 'w'], ['4', 'w'], ['5', 'w']]) { await p.keyboard.press(n); await p.keyboard.press(k); }
-      await p.click('[data-act=hint]'); await p.waitForTimeout(500); await shot(p, 'desk');
+      await p.click('[data-act=hint]'); await p.click('.sheet .plain'); await p.waitForTimeout(500); await shot(p, 'desk');
       await p.keyboard.press('f'); await p.waitForTimeout(300);
       assert.equal((await active(p)).round, 2); assert.equal(await p.locator('.die').count(), 3); await shot(p, 'three');
       await p.keyboard.press('Escape'); await p.click('[data-close=home]');
@@ -354,9 +378,9 @@ const errors = [];
       const p = await open(390, 745, { taught: true }, { serviceWorkers: 'allow' });
       await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(800);
       await p.context().setOffline(true);
-      await p.reload(); await p.click('[data-go=endless]'); await settle(p);
+      await p.reload(); await p.click('[data-go=classic]'); await settle(p);
       assert.equal(await p.locator('.die').count(), 5);
-      await round(p, 'immediate'); await shot(p, 'endless');
+      await round(p, 'immediate'); await shot(p, 'offline');
     }),
 
     run('fits', async () => {
